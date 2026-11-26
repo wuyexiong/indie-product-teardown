@@ -1,0 +1,13 @@
+# macOS & Editor artifacts
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*.swp
+*~
+.vscode/
+.idea/
+
+# Python / Script caches
+__pycache__/
+*.py[cod]

@@ -128,7 +128,33 @@ def check_osint_probe_units() -> None:
         blocked = osint_probe.fetch_url("https://protected.app")
         assert blocked["ok"] is False and blocked["anti_bot_or_waf_blocked"] is True
 
-    ok("scripts/osint_probe.py unit, fingerprint, sitemap, and anti-bot compliance tests passed")
+    # Verify visual_shotlist & tts_pronunciation_hints generation
+    handoff = osint_probe.build_visual_handoff_pack(
+        {
+            "domain_forensics": {
+                "reachable": True,
+                "final_url": "https://demo.app/",
+                "discovered_key_urls": sig["discovered_key_urls"],
+                "fingerprints": sig["fingerprints"],
+                "sitemap": {"found": True, "checked_url": "https://demo.app/sitemap.xml"},
+            },
+            "apple_store_forensics": {
+                "found": True,
+                "developer_sister_apps_count": 2,
+                "primary_app": {
+                    "trackName": "LinkFlow",
+                    "trackViewUrl": "https://apps.apple.com/us/app/linkflow/id123",
+                    "userRatingCount": 42,
+                    "contentAdvisoryRating": "4+",
+                },
+            },
+        }
+    )
+    assert len(handoff["visual_shotlist"]) >= 3
+    assert handoff["tts_pronunciation_hints"].get("lemonsqueezy") == "Lemon Squeezy"
+    assert handoff["tts_pronunciation_hints"].get("LinkFlow") == "Link Flow"
+
+    ok("scripts/osint_probe.py unit, fingerprint, sitemap, video-handoff, and compliance tests passed")
 
 
 def check_benchmark_schema() -> None:
@@ -170,15 +196,7 @@ def lint_report(report_path: Path, mode: str) -> None:
             fail(f"{report_path.name}: {desc}")
 
     if mode == "A":
-        required_headings = [
-            "0.",
-            "1.",
-            "2.",
-            "3.",
-            "4.",
-            "5.",
-            "6.",
-        ]
+        required_headings = ["0.", "1.", "2.", "3.", "4.", "5.", "6.", "7."]
         for h in required_headings:
             if not re.search(rf"^##+\s*{re.escape(h)}", text, flags=re.MULTILINE):
                 fail(f"{report_path.name} (Mode A) missing section heading starting with `{h}`")
@@ -190,7 +208,7 @@ def lint_report(report_path: Path, mode: str) -> None:
     elif mode == "B":
         if re.search(r"最早期的?\s*100\s*个种子付费用户", text):
             fail(f"{report_path.name} (Mode B) must not fabricate a 100-seed-user cold-start history")
-        for h in ("0.", "1.", "2.", "3."):
+        for h in ("0.", "1.", "2.", "3.", "4."):
             if not re.search(rf"^##+\s*{re.escape(h)}", text, flags=re.MULTILINE):
                 fail(f"{report_path.name} (Mode B) missing compact section `{h}`")
         if "Day 1" not in text:
@@ -199,6 +217,16 @@ def lint_report(report_path: Path, mode: str) -> None:
     elif mode == "C":
         if "|" not in text or "Day 1" not in text:
             fail(f"{report_path.name} (Mode C) must include comparison table and 7-day checklist")
+
+    # Universal 5-Dimension Video-Readiness Checks across all modes
+    if "Friend Pitch" not in text and "社交僚机" not in text:
+        fail(f"{report_path.name} missing 5s Friend Pitch / Wingman Social Currency")
+    if "[埋坑" not in text:
+        fail(f"{report_path.name} missing 0-2s Hook information-gap marker (`[埋坑`)")
+    if "[但是" not in text or "[因此" not in text:
+        fail(f"{report_path.name} missing `[但是]` / `[因此]` causal storyboard locks")
+    if re.search(r"接下来(我们)?看第[一二三四五六1-6]部分", text):
+        fail(f"{report_path.name} contains banned laundry-list video transition")
 
     ok(f"Report lint passed for {report_path.relative_to(REPO_ROOT) if report_path.is_relative_to(REPO_ROOT) else report_path} (Mode {mode})")
 

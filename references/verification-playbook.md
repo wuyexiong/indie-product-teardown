@@ -85,3 +85,17 @@ Agent 无权访问私有后台流量，须严格按以下优先级逐级降级�
    - 通过脚本或浏览器输入 App Store 数字 ID（如 `https://itunes.apple.com/lookup?id=<AppID>&country=us`），核实精确评分总数、首次上线时间、发版频率、各国分类榜波动及 Apple Search Ads (ASA) 竞价词。
 4. **Ahrefs Free Website Authority / Backlink Checker & SimilarWeb 免费插件**：
    - 针对 Web 工具站，查自然搜索词 Top 5（区分品牌词与业务长尾词）、`sitemap.xml` 页面规模，以及外链是否仅来自导航站脉冲。
+
+---
+
+## 五、 传播心理学解码与“闭眼成像”口播转译表（提升视频就绪度）
+
+1. **拆穿竞品爆款视频与裂变基因（用于 Module 4）**：
+   - **借熟壳 × 破预期（Format Steal × Pattern Break）**：观察其高赞短视频或 `>30 天` 常青广告借用了哪种成熟爆款外壳（如当面实测挑战、惨烈前后对比、账单后台揭秘），又在哪一秒打破了大脑常规预测？
+   - **社交货币人设（Wingman Social Currency）**：用户转发该产品的生成结果/战绩图时，是在借它向朋友彰显自己的什么品味或人设（如“效率极客”、“自律狠人”、“替朋友避坑的内行”）？
+2. **黑话转“闭眼可成像人话”对照表（用于 Module 7 口播与分镜）**：
+   - `MoR (LemonSqueezy / Paddle)` → “帮一人公司代收全球税费的收款管家”
+   - `Programmatic SEO (pSEO)` → “用同一套模具批量印出上千张网页，撒网截流搜索词”
+   - `Freemium 白嫖分摊比 (30:1)` → “三十个免费白嫖党围着一个付费老实人的餐盒分吃利润”
+   - `Subprocessors 披露` → “藏在隐私条款角落里的上游供应商底牌”
+   - `WebGPU / WASM 端侧推理` → “直接借用户自己的浏览器算力干活，服务器显卡账单归零”

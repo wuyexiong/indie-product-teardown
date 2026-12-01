@@ -86,6 +86,21 @@ CHALLENGE_MARKERS = (
     "hcaptcha.com",
 )
 
+KNOWN_TTS_RESPELLINGS: dict[str, str] = {
+    "ahrefs": "H refs",
+    "beehiiv": "Beehive",
+    "supabase": "Soopa base",
+    "lemonsqueezy": "Lemon Squeezy",
+    "polar_sh": "Polar dot S H",
+    "posthog": "Post Hog",
+    "superwall": "Super wall",
+    "revenuecat": "Revenue Cat",
+    "rewardful": "Reward ful",
+    "nextjs": "Next J S",
+    "nuxt": "Nuxt",
+    "tauri": "Tow ree",
+}
+
 
 class NetworkUnavailableError(Exception):
     """Raised when sandbox or local environment blocks outbound network access."""
@@ -426,6 +441,84 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
     }
 
 
+def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
+    """Build ready-to-shoot visual proof shotlist and TTS respelling hints."""
+    shots: list[dict[str, str]] = []
+    tts_hints: dict[str, str] = {}
+
+    dom = report.get("domain_forensics") or {}
+    if dom.get("reachable"):
+        final_url = dom.get("final_url") or dom.get("target_url", "")
+        shots.append(
+            {
+                "shot_id": "proof_01_aha_landing",
+                "url": final_url,
+                "focus_target": "首屏核心价值主张与免登录交互钩子（录屏实操 5 秒）",
+                "suggested_primitive": "live_web_showcase",
+            }
+        )
+        key_urls = dom.get("discovered_key_urls") or {}
+        if "pricing" in key_urls:
+            shots.append(
+                {
+                    "shot_id": "proof_02_pricing_paywall",
+                    "url": key_urls["pricing"],
+                    "focus_target": "默认勾选档位、免费层额度限制与收款通道域名高亮",
+                    "suggested_primitive": "annotated_ui_tour",
+                }
+            )
+        if "privacy" in key_urls:
+            shots.append(
+                {
+                    "shot_id": "proof_03_subprocessors_entity",
+                    "url": key_urls["privacy"],
+                    "focus_target": "红框圈出法定公司实名（Legal Entity）与第三方 Subprocessors API 列表",
+                    "suggested_primitive": "spotlight_window_tour",
+                }
+            )
+        sm = dom.get("sitemap") or {}
+        if sm.get("found") and sm.get("checked_url"):
+            shots.append(
+                {
+                    "shot_id": "proof_04_sitemap_scale",
+                    "url": sm["checked_url"],
+                    "focus_target": "滚动展示 Sitemap URL 总规模与高频程序化目录前缀",
+                    "suggested_primitive": "terminal_code_live",
+                }
+            )
+
+        for bucket in (dom.get("fingerprints") or {}).values():
+            for token in bucket:
+                if token in KNOWN_TTS_RESPELLINGS:
+                    tts_hints[token] = KNOWN_TTS_RESPELLINGS[token]
+
+    apple = report.get("apple_store_forensics") or {}
+    if apple.get("found") and apple.get("primary_app"):
+        app = apple["primary_app"]
+        if app.get("trackViewUrl"):
+            shots.append(
+                {
+                    "shot_id": "proof_05_appstore_receipt",
+                    "url": app["trackViewUrl"],
+                    "focus_target": (
+                        f"特写评分总数 ({app.get('userRatingCount')})、"
+                        f"年龄分级 ({app.get('contentAdvisoryRating')}) 与开发者名下矩阵 ({apple.get('developer_sister_apps_count', 0)} 款兄弟应用)"
+                    ),
+                    "suggested_primitive": "evidence_clip",
+                }
+            )
+        track_name = str(app.get("trackName") or "")
+        # Detect CamelCase coined brand names (e.g. LinkFlow -> Link Flow)
+        camel_split = re.sub(r"([a-z])([A-Z])", r"\1 \2", track_name)
+        if camel_split != track_name:
+            tts_hints[track_name] = camel_split
+
+    return {
+        "visual_shotlist": shots,
+        "tts_pronunciation_hints": tts_hints,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Deterministic OSINT probe for indie-product-teardown (stdlib only)."
@@ -464,6 +557,8 @@ def main(argv: list[str] | None = None) -> int:
             report["apple_store_forensics"] = probe_apple_store(
                 app_target, country=args.country, timeout=args.timeout
             )
+
+        report["video_handoff"] = build_visual_handoff_pack(report)
 
     except NetworkUnavailableError as exc:
         report = {

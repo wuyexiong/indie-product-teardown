@@ -16,8 +16,8 @@ indie-product-teardown/
 ├── scripts/
 │   └── osint_probe.py                 # 零依赖确定性探测脚本（iTunes API 矩阵穿透 / Sitemap 统计 / 指纹提取 / 沙箱降级）
 ├── references/
-│   ├── verification-playbook.md       # 4 类产品形态路由、16 条正交暗线字典、校准版营收与白嫖损耗净毛利模型
-│   └── report-template.md             # 自适应深度输出契约（标准 0~6 模块 / 死胎 MVP 短路简报 / 多品横向选品矩阵）
+│   ├── verification-playbook.md       # 4 类产品形态路由、16 条正交暗线字典、校准版净毛利模型与传播心理学人话转译表
+│   └── report-template.md             # 自适应深度输出契约（Modules 0~6 立项研报 + Module 7 视频分镜与实锤镜头直通弹药包）
 ├── examples/                          # 仅供人类预览与离线评测对标（运行时不加载，0 额外 Token 开销）
 │   ├── golden-teardown-sample.md
 │   └── fast-kill-sample.md

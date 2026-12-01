@@ -1,35 +1,32 @@
 # Indie Product Teardown (`indie-product-teardown`)
 
-面向**出海独立开发者 / 一人公司（Solo Founder）**的证据链优先（Forensics-First）竞品深度拆解 Skill。拒绝套话模板与流量数据幻觉，通过公开线索（URL 漏斗参数、应用商店元数据、隐私条款 Subprocessors、收款通道 MoR、常青广告与真实差评）还原目标产品的真实技术栈、算力边际成本、税后净毛利与 7 天极速验证切口。
+面向**出海独立开发者 / 一人公司（Solo Founder）**的证据链优先（Forensics-First）竞品深度拆解 Skill。拒绝套话模板与流量数据幻觉，通过公开确定性探测与 OSINT 线索（Apple iTunes 官方元数据与矩阵穿透、`sitemap.xml` 程序化 SEO 规模、前端支付/归因 SDK 指纹、隐私条款 Subprocessors、常青广告与真实差评），还原目标产品的真实技术栈、含免费层白嫖损耗的税后净毛利与 7 天极速验证切口。
 
 ## 目录结构
 
 ```text
 indie-product-teardown/
-├── SKILL.md                           # 核心防幻觉红线与 4 步并发取证工作流
+├── SKILL.md                           # 防幻觉红线、Wave 1/Wave 2 两阶段取证漏斗与动态深度路由
+├── scripts/
+│   └── osint_probe.py                 # 零第三方依赖确定性探测脚本（iTunes API 矩阵穿透 / Sitemap 统计 / 指纹提取 / 沙箱静默降级）
 └── references/
-    ├── verification-playbook.md       # 产品形态动态路由、页面/条款暗线解码字典、营收估算公式与 15 分钟人工验真工具矩阵
-    └── report-template.md             # 中文深度拆解报告标准输出契约（Modules 0 ~ 6）
+    ├── verification-playbook.md       # 4 类产品形态路由、16 条正交暗线字典、校准版营收/盈亏反推与白嫖损耗净毛利模型
+    └── report-template.md             # 自适应深度输出契约（标准 0~6 模块 / 死胎 MVP 短路简报 / 多品横向选品矩阵）
 ```
 
 ## 核心特性
 
-1. **反幻觉熔断机制（Anti-Hallucination Circuit Breaker）**：严禁编造私有后台流量占比或转化率；缺失公开数据时强制标注推演信号来源与估算公式，并在源头识别“未验证早期自嗨 MVP”。
-2. **多产品形态动态路由**：针对 **移动端 App（iOS/Android）**、**Web 工具站 / Micro-SaaS**、**浏览器插件 / 生态应用** 自动切换关注重心与营收测算公式。
-3. **净毛利对撞门禁**：强制将单活跃用户月均 AI/云 API 边际成本与扣除平台税（Apple IAP 15%/30% 或 Stripe/LemonSqueezy/Paddle 手续费）后的净收入对撞。
-4. **`0 ~ 6` 模块化拆解闭环**：
-   - `Module 0`：核心结论前置（幕后团队真相 / 商业验证真相 / 跟进评级）
-   - `Module 1`：产品底牌、Aha Moment 与多语言区域套利（Geo-Arbitrage）
-   - `Module 2`：技术栈逆向、算力边际成本与一人复刻工期
-   - `Module 3`：商业模式、付费墙机制、MRR 估算与出海三大致命风险
-   - `Module 4`：流量引擎真相、冷启动还原与 15 分钟人工验真指南
-   - `Module 5`：同赛道竞品对比表与 1~3 星“差评挖矿”
-   - `Module 6`：一人公司微创新切入方案（Wedge Strategy）与 7 天量化止损 Checklist
+1. **反幻觉熔断与盈亏平衡反推（Anti-Hallucination & Break-Even Math）**：严禁编造私有后台流量占比或 UV；缺失公开流量信号时自动切换至**盈亏平衡最低付费人数反推法**，并在 iOS 端严格区分“强索评弹窗（`12~25x`）”与“自然留评（`40~70x`）”乘数偏差。
+2. **两阶段确定性 + 搜索混合取证（Two-Wave Hybrid OSINT）**：内置零依赖 `scripts/osint_probe.py` 秒级提取 Apple 商店精确元数据、同主体兄弟产品矩阵与 `sitemap.xml` pSEO 规模（无外网沙箱环境下自动静默降级至原生搜索），配合 Wave 1 / Wave 2 两阶段穿透检索。
+3. **含“白嫖损耗”与“买断负债”的净毛利门禁**：强制将税后净收入（扣除 Apple IAP 15%/30%、Stripe `$0.30` 小额定额费或 MoR 手续费）与**付费客 API 成本 + 免费试用层白嫖分摊成本**对撞，并对包算力终身买断（LTD）触发庞氏负债预警。
+4. **全赛道形态与自适应输出深度**：
+   - 覆盖 **移动端 App**、**Web 工具站 / Micro-SaaS**、**浏览器插件 / 生态应用**、**桌面端软件 / 开发者工具（macOS / Raycast / CLI / MCP）** 四大形态；
+   - 支持 **标准深度拆解（`Modules 0 ~ 6`）**、**未验证死胎 MVP 短路简报（Fast-Kill Mode）** 与 **多竞品横向选品矩阵** 三种输出契约。
 
 ## 安装与使用
 
-将本仓库克隆至本地 Skill 目录即可直接通过 `/indie-product-teardown` 调用：
+将本仓库克隆至本地 Skill 目录即可直接调用（支持中文默认输出及多语种提问自动跟随）：
 
 ```bash
-git clone git@github.com:wuyexiong/indie-product-teardown.git ~/.gemini/config/skills/indie-product-teardown
+git clone https://github.com/wuyexiong/indie-product-teardown.git ~/.gemini/config/skills/indie-product-teardown
 ```

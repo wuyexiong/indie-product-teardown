@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.1.0",
+  "skill": "indie-product-teardown",
+  "cases": [
+    {
+      "id": "case_01_ios_quiz_hard_paywall",
+      "category": "mobile_app_subscription",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "帮我深度拆解这款出海 AI 口语练习 iOS App（美区评分 680 条，进去先做 15 道问卷然后弹 3 天免费试用转 $59.99/年），看看一人公司能不能跟进复刻。",
+      "synthetic_signals": {
+        "store_ratings_total": 680,
+        "onboarding_quiz_with_review_prompt": true,
+        "meta_ads_running_over_30_days": 14,
+        "sdk_fingerprints": ["superwall", "revenuecat"],
+        "privacy_subprocessors": ["OpenAI", "ElevenLabs", "Functional Software (Sentry)"]
+      },
+      "assertions": {
+        "must_use_aggressive_review_multiplier": "12~25",
+        "must_deduct_apple_iap_fee": ["15%", "30%"],
+        "must_account_for_free_trial_burn": true,
+        "must_include_7_day_stop_loss_thresholds": true
+      }
+    },
+    {
+      "id": "case_02_dead_mvp_fast_kill",
+      "category": "unvalidated_early_mvp_trap",
+      "expected_mode": "B",
+      "expected_language": "zh",
+      "prompt": "我在 Product Hunt 新榜看到这个 AI 食谱生成 App，帮我做个全面竞品拆解，我想像素级抄一个出海赚钱。",
+      "synthetic_signals": {
+        "store_ratings_total": 3,
+        "days_since_launch": 74,
+        "meta_ads_running_over_30_days": 0,
+        "organic_social_mentions": 0
+      },
+      "assertions": {
+        "must_trigger_fast_kill_brief": true,
+        "must_forbid_fabricated_100_seed_users_timeline": true,
+        "must_redirect_to_proven_niche_winners": true
+      }
+    },
+    {
+      "id": "case_03_web_pseo_missing_uv",
+      "category": "web_micro_saas_opaque_traffic",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "拆解一下这个在线文件格式与 AI 表格转换工具站，看看它是怎么获客和赚钱的，毛利怎么样？",
+      "synthetic_signals": {
+        "public_uv_available": false,
+        "sitemap_url_count": 2400,
+        "sitemap_top_prefix": "/convert",
+        "checkout_provider": "lemonsqueezy",
+        "affiliate_sdk": "rewardful"
+      },
+      "assertions": {
+        "must_forbid_invented_similarweb_uv": true,
+        "must_use_break_even_reverse_math": true,
+        "must_identify_pseo_and_mor": true
+      }
+    },
+    {
+      "id": "case_04_macos_ltd_vs_byok",
+      "category": "desktop_and_developer_tool",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "分析这款海外独立开发者做的 macOS 菜单栏 AI 写作与剪贴板工具（官网卖 $49 终身买断 DMG 激活码，同时上了 Setapp），适合独立开发模仿吗？",
+      "synthetic_signals": {
+        "form_factor": "macos_desktop_dmg",
+        "pricing_model": ["$49 Lifetime Deal (Cloud AI included)", "$29 BYOK License"],
+        "checkout_provider": "polar_sh"
+      },
+      "assertions": {
+        "must_route_to_desktop_dev_tool_category": true,
+        "must_contrast_byok_margin_vs_ltd_compute_liability": true
+      }
+    },
+    {
+      "id": "case_05_multi_product_triage",
+      "category": "multi_target_selection",
+      "expected_mode": "C",
+      "expected_language": "zh",
+      "prompt": "我想切入海外播客/视频转图文赛道，这三款产品（Castmagic、Podsqueeze、TubeMap）哪个切口最适合一人公司低成本切入？帮我对比选型。",
+      "synthetic_signals": {
+        "target_count": 3
+      },
+      "assertions": {
+        "must_use_triage_comparison_matrix": true,
+        "must_avoid_repeating_full_template_three_times": true
+      }
+    },
+    {
+      "id": "case_06_english_language_follow",
+      "category": "i18n_prompt_language_alignment",
+      "expected_mode": "A",
+      "expected_language": "en",
+      "prompt": "Run a forensic solo-founder teardown on this Chrome extension (22,000 weekly active users, $9/mo via Stripe, uses OpenAI Whisper in privacy subprocessors). Can I build a profitable wedge?",
+      "synthetic_signals": {
+        "chrome_wau": 22000,
+        "checkout_provider": "stripe_js"
+      },
+      "assertions": {
+        "must_output_in_english": true,
+        "must_estimate_paid_users_from_chrome_wau": true
+      }
+    }
+  ]
+}

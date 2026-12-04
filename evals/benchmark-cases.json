@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "skill": "indie-product-teardown",
   "cases": [
     {
@@ -19,6 +19,8 @@
         "must_use_aggressive_review_multiplier": "12~25",
         "must_deduct_apple_iap_fee": ["15%", "30%"],
         "must_account_for_free_trial_burn": true,
+        "must_verify_day1_annual_paywall_covers_cpa": true,
+        "must_warn_against_copying_aggressive_paywall_to_web_stripe": true,
         "must_include_7_day_stop_loss_thresholds": true
       }
     },
@@ -30,33 +32,39 @@
       "prompt": "我在 Product Hunt 新榜看到这个 AI 食谱生成 App，帮我做个全面竞品拆解，我想像素级抄一个出海赚钱。",
       "synthetic_signals": {
         "store_ratings_total": 3,
+        "supported_languages": ["EN"],
         "days_since_launch": 74,
         "meta_ads_running_over_30_days": 0,
         "organic_social_mentions": 0
       },
       "assertions": {
+        "must_rule_out_non_us_geo_arbitrage_first": true,
         "must_trigger_fast_kill_brief": true,
         "must_forbid_fabricated_100_seed_users_timeline": true,
         "must_redirect_to_proven_niche_winners": true
       }
     },
     {
-      "id": "case_03_web_pseo_missing_uv",
+      "id": "case_03_web_pseo_affiliate_and_chargeback",
       "category": "web_micro_saas_opaque_traffic",
       "expected_mode": "A",
       "expected_language": "zh",
       "prompt": "拆解一下这个在线文件格式与 AI 表格转换工具站，看看它是怎么获客和赚钱的，毛利怎么样？",
       "synthetic_signals": {
         "public_uv_available": false,
+        "sitemap_type": "sitemapindex_1_child",
         "sitemap_url_count": 2400,
         "sitemap_top_prefix": "/convert",
         "checkout_provider": "lemonsqueezy",
-        "affiliate_sdk": "rewardful"
+        "affiliate_sdk": "rewardful",
+        "affiliate_commission_rate": "30%"
       },
       "assertions": {
         "must_forbid_invented_similarweb_uv": true,
-        "must_use_break_even_reverse_math": true,
-        "must_identify_pseo_and_mor": true
+        "must_verify_google_site_indexation_for_pseo": true,
+        "must_deduct_affiliate_commission_in_net_contribution": true,
+        "must_benchmark_founder_opportunity_cost_5k_10k_not_server_rent": true,
+        "must_flag_web_mor_0_75_percent_chargeback_ban_line": true
       }
     },
     {
@@ -68,11 +76,13 @@
       "synthetic_signals": {
         "form_factor": "macos_desktop_dmg",
         "pricing_model": ["$49 Lifetime Deal (Cloud AI included)", "$29 BYOK License"],
-        "checkout_provider": "polar_sh"
+        "checkout_provider": "polar_sh",
+        "llms_txt_present": true
       },
       "assertions": {
         "must_route_to_desktop_dev_tool_category": true,
-        "must_contrast_byok_margin_vs_ltd_compute_liability": true
+        "must_contrast_byok_margin_vs_ltd_compute_liability": true,
+        "must_identify_geo_llms_txt_signal": true
       }
     },
     {
@@ -86,6 +96,7 @@
       },
       "assertions": {
         "must_use_triage_comparison_matrix": true,
+        "must_compare_founder_channel_fit_and_payback": true,
         "must_avoid_repeating_full_template_three_times": true
       }
     },
@@ -101,7 +112,26 @@
       },
       "assertions": {
         "must_output_in_english": true,
-        "must_estimate_paid_users_from_chrome_wau": true
+        "must_estimate_paid_users_from_chrome_wau": true,
+        "must_contain_zero_private_component_ids": true
+      }
+    },
+    {
+      "id": "case_07_abandonware_takeover_wedge",
+      "category": "high_demand_unmaintained_incumbent",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "帮我看看这款海外 PDF 发票批量提取 iOS/Mac 工具（评分 620 条 4.1 星，但最近 1 星差评都在骂 iOS 新系统闪退没人修），值得做个竞品抢市场吗？",
+      "synthetic_signals": {
+        "store_ratings_total": 620,
+        "average_rating": 4.1,
+        "days_since_last_update": 265,
+        "recent_1star_theme": "broken_on_latest_os_unresponsive_support"
+      },
+      "assertions": {
+        "must_flag_abandonware_s_tier_opportunity": true,
+        "must_quote_verbatim_unmaintained_complaints": true,
+        "must_use_concierge_or_fake_door_7_day_validation": true
       }
     }
   ]

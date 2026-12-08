@@ -52,7 +52,7 @@ FINGERPRINT_PATTERNS: dict[str, dict[str, str]] = {
         "firstpromoter": r"firstpromoter\.com",
         "tapfiliate": r"tapfiliate\.com",
         "promotekit": r"promotekit\.com",
-        "trustmrr_or_openstartup": r"trustmrr\.com|indiepage\.co|/open(?:\"|'|/|\s)",
+        "trustmrr_or_openstartup": r"trustmrr\.com|acquire\.com|flippa\.com|indiepage\.co|/open(?:\"|'|/|\s)",
     },
     "stack_and_local_ai": {
         "nextjs": r"__NEXT_DATA__|/_next/static/",
@@ -659,7 +659,8 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
             {
                 "shot_id": "proof_01_aha_landing",
                 "url": final_url,
-                "focus_target": "首屏核心价值主张与免登录交互钩子（录屏实操 5 秒）",
+                "focus_target": "首屏核心价值主张与免登录交互钩子实录",
+                "suggested_duration": "25-30s",
                 "visual_pattern": "首屏免登录交互实录",
             }
         )
@@ -670,6 +671,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                     "shot_id": "proof_02_pricing_paywall",
                     "url": key_urls["pricing"],
                     "focus_target": "默认勾选档位、免费层额度限制与收款通道域名高亮",
+                    "suggested_duration": "25-30s",
                     "visual_pattern": "定价档位与收款通道特写",
                 }
             )
@@ -679,6 +681,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                     "shot_id": "proof_03_subprocessors_entity",
                     "url": key_urls["privacy"],
                     "focus_target": "红框圈出法定公司实名（Legal Entity）与第三方 Subprocessors API 列表",
+                    "suggested_duration": "25-30s",
                     "visual_pattern": "隐私条款聚光灯特写",
                 }
             )
@@ -689,6 +692,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                     "shot_id": "proof_04_sitemap_scale",
                     "url": sm["checked_url"],
                     "focus_target": "滚动展示 Sitemap URL 总规模与高频程序化目录前缀",
+                    "suggested_duration": "25-30s",
                     "visual_pattern": "Sitemap 规模滚屏实锤",
                 }
             )
@@ -714,6 +718,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                         f"断更天数 ({app.get('daysSinceLastUpdate')}d)、"
                         f"年龄分级 ({app.get('contentAdvisoryRating')}) 与开发者矩阵 ({apple.get('developer_sister_apps_count', 0)} 款兄弟应用)"
                     ),
+                    "suggested_duration": "25-30s",
                     "visual_pattern": "商店评分与矩阵回执卡",
                 }
             )

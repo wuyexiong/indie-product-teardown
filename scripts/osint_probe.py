@@ -3,9 +3,13 @@
 
 Zero third-party dependencies (Python 3.8+ standard library only).
 Collects publicly verifiable metadata without scraping behind auth or anti-bot gates:
-  1. Homepage + /pricing + /privacy deep scan (SDK fingerprints, price tiers, AI subprocessors, legal entities)
-  2. /llms.txt GEO detection + robots.txt & sitemap.xml (<sitemapindex> drill-down + indexation check query)
-  3. Official Apple iTunes Lookup/Search JSON API metadata, sister-app matrix, and >180d Abandonware detector
+  1. Homepage + /pricing (with homepage fallback) + /privacy (/privacy-policy & /subprocessors)
+     deep scan: Ad Pixels/MMPs, Web2App/paywall SDKs, payments/MoR, affiliates, retention/CRO stacks,
+     price tiers (incl. weekly/credits/intro offers), AI subprocessors, international legal entities.
+  2. /llms.txt GEO detection + robots.txt & sitemap.xml (multi-child <sitemapindex> drill-down
+     with prioritized pSEO sampling + Google indexation verification query).
+  3. Official Apple iTunes Lookup/Search JSON API metadata, sister-app matrix, >180d Abandonware
+     detector, and automatic non-US storefront sampling when US ratings < 5 on multi-language apps.
 
 Sandbox & Anti-Bot Contract:
   - If outbound network is disabled in the current agent sandbox, exits cleanly (code 0)
@@ -28,7 +32,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
 
-USER_AGENT = "Mozilla/5.0 (compatible; IndieProductTeardownOSINT/1.2)"
+USER_AGENT = "Mozilla/5.0 (compatible; IndieProductTeardownOSINT/1.3)"
 MAX_BYTES = 524_288  # 512 KB cap per response to keep execution fast and polite
 
 FINGERPRINT_PATTERNS: dict[str, dict[str, str]] = {
@@ -37,14 +41,31 @@ FINGERPRINT_PATTERNS: dict[str, dict[str, str]] = {
         "paddle": r"paddle\.com|paddle\.js",
         "polar_sh": r"polar\.sh",
         "creem": r"creem\.io",
+        "fastspring": r"fastspring\.com|onfastspring\.com",
+        "dodo_payments": r"dodopayments\.com",
+        "whop": r"whop\.com",
         "gumroad": r"gumroad\.com",
+        "chargebee": r"chargebee\.com|js\.chargebee\.com",
+        "recurly": r"recurly\.com|js\.recurly\.com",
         "stripe_payment_link": r"buy\.stripe\.com",
+        "stripe_pricing_table": r"stripe-pricing-table|js\.stripe\.com/v3/pricing-table",
         "stripe_js": r"js\.stripe\.com|checkout\.stripe\.com",
     },
-    "paywall_and_iap": {
+    "paywall_and_web2app": {
         "superwall": r"superwall\.com|superwall",
         "revenuecat": r"revenuecat\.com|purchases-js",
         "adapty": r"adapty\.io",
+        "web2wave": r"web2wave\.com",
+        "funnelish": r"funnelish\.com",
+        "primer_io": r"primer\.io|sdk\.primer\.io",
+    },
+    "ad_pixels_and_attribution": {
+        "meta_pixel": r"\bfbq\s*\(|connect\.facebook\.net/[^\"']*fbevents\.js",
+        "tiktok_pixel": r"\bttq\.|analytics\.tiktok\.com",
+        "google_ads_tag": r"\bAW-\d{6,}|googleadservices\.com/pagead/conversion",
+        "reddit_pixel": r"\brdt\s*\(|redditstatic\.com/ads/pixel\.js",
+        "snap_pixel": r"\bsnaptr\s*\(|sc-static\.net/scevent\.min\.js",
+        "mobile_mmp": r"appsflyer\.com|onelink\.me|adjust\.com|branch\.io|app\.link|singular\.net",
     },
     "affiliate_and_growth": {
         "rewardful": r"rewardful\.com|getrewardful|wdfl\.co|data-rewardful",
@@ -53,6 +74,15 @@ FINGERPRINT_PATTERNS: dict[str, dict[str, str]] = {
         "tapfiliate": r"tapfiliate\.com",
         "promotekit": r"promotekit\.com",
         "trustmrr_or_openstartup": r"trustmrr\.com|acquire\.com|flippa\.com|indiepage\.co|/open(?:\"|'|/|\s)",
+    },
+    "retention_cro_and_lifecycle": {
+        "microsoft_clarity": r"clarity\.ms/tag",
+        "hotjar": r"static\.hotjar\.com",
+        "customer_io": r"customer\.io|track\.customer\.io",
+        "klaviyo": r"static\.klaviyo\.com|klaviyo\.com",
+        "loops_so": r"loops\.so",
+        "statsig": r"statsig\.com|statsigapi\.net",
+        "launchdarkly": r"launchdarkly\.com",
     },
     "stack_and_local_ai": {
         "nextjs": r"__NEXT_DATA__|/_next/static/",
@@ -111,12 +141,63 @@ KNOWN_TTS_RESPELLINGS: dict[str, str] = {
     "superwall": "Super wall",
     "revenuecat": "Revenue Cat",
     "rewardful": "Reward ful",
+    "web2wave": "Web to Wave",
+    "klaviyo": "Klay vee oh",
+    "chargebee": "Charge bee",
     "nextjs": "Next J S",
     "nuxt": "Nuxt",
     "tauri": "Tow ree",
     "deepgram": "Deep gram",
     "elevenlabs": "Eleven Labs",
 }
+
+LANG_TO_NON_US_COUNTRY: dict[str, str] = {
+    "JA": "jp",
+    "DE": "de",
+    "ES": "es",
+    "PT": "br",
+    "FR": "fr",
+    "KO": "kr",
+    "ZH": "tw",
+    "IT": "it",
+}
+
+STORE_HOST_MARKERS = (
+    "apps.apple.com/",
+    "itunes.apple.com/",
+    "play.google.com/store/apps",
+    "chromewebstore.google.com/detail",
+    "apps.shopify.com/",
+    "wordpress.org/plugins/",
+    "marketplace.visualstudio.com/items",
+    "figma.com/community/",
+    "npmjs.com/package/",
+)
+
+HIGH_SIGNAL_SITEMAP_HINTS = (
+    "tool",
+    "convert",
+    "template",
+    "vs",
+    "alternative",
+    "compare",
+    "programmatic",
+    "pseo",
+    "feature",
+    "solution",
+    "use-case",
+)
+
+LOW_SIGNAL_SITEMAP_HINTS = (
+    "author",
+    "category",
+    "tag",
+    "image",
+    "video",
+    "news",
+    "misc",
+    "static",
+)
 
 
 class NetworkUnavailableError(Exception):
@@ -230,46 +311,38 @@ def scan_html_signals(html: str, base_url: str) -> dict[str, Any]:
         if hits:
             detected[category] = hits
 
-    # Extract high-signal internal & store links
+    # Extract high-signal internal & ecosystem storefront links
     hrefs = re.findall(r'href=["\']([^"\'#]+)["\']', html, flags=re.IGNORECASE)
     key_routes: dict[str, str] = {}
     store_links: list[str] = []
-    route_keywords = (
-        "pricing",
-        "privacy",
-        "terms",
-        "affiliate",
-        "affiliates",
-        "/lp/",
-        "/try/",
-        "/vs/",
-        "/alternatives",
+    route_aliases: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("pricing", ("/pricing", "pricing", "/plans", "/upgrade")),
+        ("privacy", ("/privacy-policy", "/legal/privacy", "/privacy", "privacy")),
+        ("subprocessors", ("/subprocessors", "subprocessors", "/dpa")),
+        ("terms", ("/terms", "terms")),
+        ("affiliates", ("/affiliates", "/affiliate", "affiliate")),
+        ("/lp/", ("/lp/",)),
+        ("/try/", ("/try/",)),
+        ("/vs/", ("/vs/",)),
+        ("/alternatives", ("/alternatives",)),
     )
 
     for href in hrefs:
         full = urllib.parse.urljoin(base_url, href.strip())
         low = full.lower()
-        if any(
-            host in low
-            for host in (
-                "apps.apple.com/",
-                "itunes.apple.com/",
-                "play.google.com/store/apps",
-                "chromewebstore.google.com/detail",
-            )
-        ):
+        if any(host in low for host in STORE_HOST_MARKERS):
             if full not in store_links:
                 store_links.append(full)
-        for kw in route_keywords:
-            if kw in low and kw not in key_routes:
-                key_routes[kw] = full
+        for canonical, patterns in route_aliases:
+            if canonical not in key_routes and any(pat in low for pat in patterns):
+                key_routes[canonical] = full
 
     return {
         "title": title,
         "meta_description": meta_desc,
         "fingerprints": detected,
         "discovered_key_urls": key_routes,
-        "discovered_store_links": store_links[:6],
+        "discovered_store_links": store_links[:8],
     }
 
 
@@ -290,17 +363,30 @@ def extract_pricing_clues(html: str) -> dict[str, Any]:
     plain = re.sub(r"\s+", " ", plain)
     price_tokens: list[str] = []
     for match in re.finditer(
-        r"\$\d{1,4}(?:\.\d{1,2})?(?:\s*/\s*(?:mo|month|yr|year|wk|week|lifetime))?",
+        r"\$\d{1,4}(?:\.\d{1,2})?(?:\s*/\s*(?:mo|month|yr|year|wk|week|lifetime|credit))?",
         plain,
         flags=re.IGNORECASE,
     ):
         tok = match.group(0).strip()
         if tok not in price_tokens:
             price_tokens.append(tok)
-        if len(price_tokens) >= 8:
+        if len(price_tokens) >= 10:
             break
     return {
         "price_mentions": price_tokens,
+        "weekly_plan_mentioned": bool(
+            re.search(r"/\s*(?:wk|week)\b|\bper\s+week\b|\bweekly\s+(?:plan|pass|subscription)\b", plain, re.I)
+        ),
+        "credits_or_usage_mentioned": bool(
+            re.search(r"\b\d+\s+credits?\b|\bcredit\s+pack\b|\bpay\s+as\s+you\s+go\b|\btop[-\s]?up\b", plain, re.I)
+        ),
+        "intro_offer_mentioned": bool(
+            re.search(
+                r"\bfirst\s+(?:week|month)\b|\bintro(?:ductory)?\s+offer\b|\$\d+(?:\.\d{2})?\s+for\s+(?:the\s+)?first\b",
+                plain,
+                re.I,
+            )
+        ),
         "lifetime_deal_mentioned": bool(
             re.search(r"\blifetime\s+(?:deal|access|plan|license)\b|\bone[-\s]time\s+payment\b", plain, re.I)
         ),
@@ -313,6 +399,44 @@ def extract_pricing_clues(html: str) -> dict[str, Any]:
     }
 
 
+def has_pricing_signals(clues: dict[str, Any]) -> bool:
+    return bool(
+        clues.get("price_mentions")
+        or clues.get("weekly_plan_mentioned")
+        or clues.get("credits_or_usage_mentioned")
+        or clues.get("intro_offer_mentioned")
+        or clues.get("lifetime_deal_mentioned")
+        or clues.get("byok_mentioned")
+        or clues.get("free_trial_mentioned")
+    )
+
+
+def merge_pricing_clues(primary: dict[str, Any], secondary: dict[str, Any]) -> dict[str, Any]:
+    prices = list(primary.get("price_mentions") or [])
+    for tok in secondary.get("price_mentions") or []:
+        if tok not in prices and len(prices) < 10:
+            prices.append(tok)
+    return {
+        "price_mentions": prices,
+        "weekly_plan_mentioned": bool(
+            primary.get("weekly_plan_mentioned") or secondary.get("weekly_plan_mentioned")
+        ),
+        "credits_or_usage_mentioned": bool(
+            primary.get("credits_or_usage_mentioned") or secondary.get("credits_or_usage_mentioned")
+        ),
+        "intro_offer_mentioned": bool(
+            primary.get("intro_offer_mentioned") or secondary.get("intro_offer_mentioned")
+        ),
+        "lifetime_deal_mentioned": bool(
+            primary.get("lifetime_deal_mentioned") or secondary.get("lifetime_deal_mentioned")
+        ),
+        "byok_mentioned": bool(primary.get("byok_mentioned") or secondary.get("byok_mentioned")),
+        "free_trial_mentioned": bool(
+            primary.get("free_trial_mentioned") or secondary.get("free_trial_mentioned")
+        ),
+    }
+
+
 def extract_privacy_forensics(html: str) -> dict[str, Any]:
     plain = re.sub(r"<[^>]+>", " ", html)
     plain = re.sub(r"\s+", " ", plain)
@@ -320,9 +444,12 @@ def extract_privacy_forensics(html: str) -> dict[str, Any]:
         name for name, pat in SUBPROCESSOR_PATTERNS.items() if re.search(pat, plain, flags=re.IGNORECASE)
     ]
     entities: list[str] = []
+    # Case-sensitive suffix list so international legal forms (OÜ, Pty Ltd, Sp. z o.o., S.L., AB, ApS, Oy, K.K.) match cleanly
     entity_pat = re.compile(
         r"\b((?:[A-Z0-9][A-Za-z0-9&'\-]*,?\s+){1,6}"
-        r"(?:LLC|L\.L\.C\.|Inc\.?|Ltd\.?|Limited|GmbH|Corp\.?|Pte\.\s*Ltd\.?|SAS|B\.V\.))(?=[.,;\s)|]|$)"
+        r"(?:LLC|L\.L\.C\.|Pty\.?\s*Ltd|Pte\.?\s*Ltd|Inc|Ltd|Limited|GmbH|Corp|"
+        r"SAS|B\.V\.|OÜ|S\.L\.|S\.A\.|S\.r\.l\.|Sp\.\s*z\s*o\.o\.|AB|ApS|Oy|K\.K\.))"
+        r"(?=[.,;\s)|]|$)"
     )
     vendor_noise_re = re.compile(
         r"^(?:Google|Alphabet|OpenAI|Anthropic|Apple|Stripe|Cloudflare|Amazon|Meta|Microsoft|"
@@ -332,7 +459,7 @@ def extract_privacy_forensics(html: str) -> dict[str, Any]:
     )
     for m in entity_pat.finditer(plain):
         cand = re.sub(r"\s+", " ", m.group(1)).strip()
-        cand = re.sub(r"^(?:Contact|Copyright|Operated|Provided)\s+", "", cand)
+        cand = re.sub(r"^(?:Contact|Copyright|Operated|Provided|By)\s+", "", cand)
         if not vendor_noise_re.search(cand) and cand not in entities:
             entities.append(cand)
         if len(entities) >= 5:
@@ -354,7 +481,7 @@ def parse_sitemap_xml(xml_text: str) -> dict[str, Any]:
         return {
             "type": "sitemapindex",
             "child_sitemap_count": len(locs),
-            "sample_child_sitemaps": locs[:8],
+            "sample_child_sitemaps": locs[:12],
             "pseo_likely": len(locs) >= 5,
         }
 
@@ -380,6 +507,19 @@ def parse_sitemap_xml(xml_text: str) -> dict[str, Any]:
     }
 
 
+def rank_child_sitemaps(children: list[str]) -> list[str]:
+    """Prioritize likely pSEO / content child sitemaps ahead of static/meta sitemaps."""
+    def score(url: str) -> tuple[int, int]:
+        low = url.lower()
+        if any(h in low for h in HIGH_SIGNAL_SITEMAP_HINTS):
+            return (0, len(low))
+        if any(h in low for h in LOW_SIGNAL_SITEMAP_HINTS):
+            return (2, len(low))
+        return (1, len(low))
+
+    return sorted(children, key=score)
+
+
 def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     url = normalize_url(raw_url)
     home_resp = fetch_url(url, timeout=timeout)
@@ -400,7 +540,8 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     hosting = extract_hosting_clues(home_resp["headers"])
     key_urls = signals.get("discovered_key_urls") or {}
 
-    # Deep probe /pricing & /privacy so SPA homepages do not hide checkout SDKs or subprocessors
+    # Scan homepage pricing as baseline, then enrich with dedicated /pricing (or /plans) if present
+    home_pricing = extract_pricing_clues(home_resp["text"])
     pricing_forensics: dict[str, Any] = {"checked": False}
     pricing_url = key_urls.get("pricing")
     if pricing_url and urllib.parse.urlparse(pricing_url).netloc == host_domain:
@@ -408,18 +549,35 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
         if pr_resp.get("ok"):
             pr_sig = scan_html_signals(pr_resp["text"], pr_resp["final_url"])
             signals["fingerprints"] = merge_fingerprints(signals["fingerprints"], pr_sig["fingerprints"])
+            merged_pricing = merge_pricing_clues(extract_pricing_clues(pr_resp["text"]), home_pricing)
             pricing_forensics = {
                 "checked": True,
+                "source": "dedicated_pricing_page",
                 "url": pr_resp["final_url"],
-                **extract_pricing_clues(pr_resp["text"]),
+                **merged_pricing,
             }
+    if not pricing_forensics.get("checked") and has_pricing_signals(home_pricing):
+        pricing_forensics = {
+            "checked": True,
+            "source": "homepage_fallback",
+            "url": home_resp["final_url"],
+            **home_pricing,
+        }
 
+    # Deep probe privacy & legal pages with common path fallbacks + optional /subprocessors
     privacy_forensics: dict[str, Any] = {"checked": False}
-    privacy_url = key_urls.get("privacy") or f"{final_origin}/privacy"
-    if urllib.parse.urlparse(privacy_url).netloc == host_domain:
-        pv_resp = fetch_url(privacy_url, timeout=timeout)
+    privacy_candidates: list[str] = []
+    if key_urls.get("privacy") and urllib.parse.urlparse(key_urls["privacy"]).netloc == host_domain:
+        privacy_candidates.append(key_urls["privacy"])
+    for fallback_path in ("/privacy", "/privacy-policy", "/legal/privacy"):
+        cand = f"{final_origin}{fallback_path}"
+        if cand not in privacy_candidates:
+            privacy_candidates.append(cand)
+
+    for pv_url in privacy_candidates:
+        pv_resp = fetch_url(pv_url, timeout=timeout)
         if pv_resp.get("ok"):
-            key_urls.setdefault("privacy", pv_resp["final_url"])
+            key_urls["privacy"] = pv_resp["final_url"]
             pv_sig = scan_html_signals(pv_resp["text"], pv_resp["final_url"])
             signals["fingerprints"] = merge_fingerprints(signals["fingerprints"], pv_sig["fingerprints"])
             privacy_forensics = {
@@ -427,6 +585,22 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
                 "url": pv_resp["final_url"],
                 **extract_privacy_forensics(pv_resp["text"]),
             }
+            break
+
+    subproc_url = key_urls.get("subprocessors")
+    if subproc_url and urllib.parse.urlparse(subproc_url).netloc == host_domain:
+        sp_resp = fetch_url(subproc_url, timeout=timeout)
+        if sp_resp.get("ok"):
+            sp_data = extract_privacy_forensics(sp_resp["text"])
+            if privacy_forensics.get("checked"):
+                existing_sp = list(privacy_forensics.get("ai_and_infra_subprocessors") or [])
+                for item in sp_data["ai_and_infra_subprocessors"]:
+                    if item not in existing_sp:
+                        existing_sp.append(item)
+                privacy_forensics["ai_and_infra_subprocessors"] = existing_sp
+                privacy_forensics["subprocessors_url"] = sp_resp["final_url"]
+            else:
+                privacy_forensics = {"checked": True, "url": sp_resp["final_url"], **sp_data}
 
     # Probe /llms.txt for 2025-2026 GEO / AI Search optimization signal
     llms_resp = fetch_url(f"{final_origin}/llms.txt", timeout=timeout)
@@ -452,34 +626,52 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     if sm_resp.get("ok") and "<" in sm_resp["text"][:200]:
         try:
             parsed_sm = parse_sitemap_xml(sm_resp["text"])
-            # Drill into first child sitemap when <sitemapindex> hides thousands of pSEO URLs
+            # Drill into up to 3 prioritized child sitemaps so static child [0] cannot hide pSEO pools
             if parsed_sm.get("type") == "sitemapindex" and parsed_sm.get("sample_child_sitemaps"):
-                children = parsed_sm["sample_child_sitemaps"]
-                preferred = [
-                    c for c in children if not any(x in c.lower() for x in ("author", "category", "tag"))
-                ]
-                drill_target = (preferred or children)[0]
-                child_resp = fetch_url(drill_target, timeout=timeout)
-                if child_resp.get("ok") and "<" in child_resp["text"][:200]:
-                    try:
-                        child_parsed = parse_sitemap_xml(child_resp["text"])
-                        if child_parsed.get("type") == "urlset":
-                            parsed_sm["drilled_child_sitemap"] = {
-                                "url": drill_target,
-                                "url_count_in_file": child_parsed["url_count_in_file"],
-                                "top_path_prefixes": child_parsed["top_path_prefixes"],
-                                "competitor_intercept_prefixes": child_parsed[
-                                    "competitor_intercept_prefixes"
-                                ],
-                            }
-                            if child_parsed["pseo_likely"]:
-                                parsed_sm["pseo_likely"] = True
-                    except ET.ParseError:
-                        pass
+                ranked_children = rank_child_sitemaps(parsed_sm["sample_child_sitemaps"])[:3]
+                drilled_list: list[dict[str, Any]] = []
+                agg_prefixes: Counter[str] = Counter()
+                agg_intercepts: list[str] = []
+                total_sampled_urls = 0
+
+                for drill_target in ranked_children:
+                    child_resp = fetch_url(drill_target, timeout=timeout)
+                    if child_resp.get("ok") and "<" in child_resp["text"][:200]:
+                        try:
+                            child_parsed = parse_sitemap_xml(child_resp["text"])
+                            if child_parsed.get("type") == "urlset":
+                                entry = {
+                                    "url": drill_target,
+                                    "url_count_in_file": child_parsed["url_count_in_file"],
+                                    "top_path_prefixes": child_parsed["top_path_prefixes"],
+                                    "competitor_intercept_prefixes": child_parsed[
+                                        "competitor_intercept_prefixes"
+                                    ],
+                                }
+                                drilled_list.append(entry)
+                                total_sampled_urls += child_parsed["url_count_in_file"]
+                                agg_prefixes.update(child_parsed["top_path_prefixes"])
+                                for ip in child_parsed["competitor_intercept_prefixes"]:
+                                    if ip not in agg_intercepts:
+                                        agg_intercepts.append(ip)
+                        except ET.ParseError:
+                            pass
+
+                if drilled_list:
+                    largest_child = max(drilled_list, key=lambda item: item["url_count_in_file"])
+                    parsed_sm["drilled_child_sitemap"] = largest_child
+                    parsed_sm["drilled_child_sitemaps"] = drilled_list
+                    parsed_sm["sampled_urls_total"] = total_sampled_urls
+                    parsed_sm["aggregated_top_prefixes"] = dict(agg_prefixes.most_common(8))
+                    parsed_sm["competitor_intercept_prefixes"] = agg_intercepts
+                    if total_sampled_urls >= 200:
+                        parsed_sm["pseo_likely"] = True
 
             # Provide exact Google indexation reality-check query when pSEO is suspected
-            top_prefixes = parsed_sm.get("top_path_prefixes") or (
-                (parsed_sm.get("drilled_child_sitemap") or {}).get("top_path_prefixes") or {}
+            top_prefixes = (
+                parsed_sm.get("top_path_prefixes")
+                or parsed_sm.get("aggregated_top_prefixes")
+                or ((parsed_sm.get("drilled_child_sitemap") or {}).get("top_path_prefixes") or {})
             )
             if parsed_sm.get("pseo_likely") and top_prefixes:
                 lead_prefix = next((p for p in top_prefixes if p != "/"), "")
@@ -629,11 +821,43 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
                 pass
 
     non_en_langs = [
-        lg for lg in primary.get("supportedLanguages", []) if lg.upper() not in ("EN", "EN-US", "EN-GB")
+        lg.upper() for lg in primary.get("supportedLanguages", []) if lg.upper() not in ("EN", "EN-US", "EN-GB")
     ]
     non_us_geo_warning = bool(
         resolved_country == "us" and primary.get("userRatingCount", 0) < 5 and len(non_en_langs) > 0
     )
+
+    # Auto-sample up to 2 mapped non-US storefronts so geo-arbitrage winners are caught deterministically
+    non_us_samples: list[dict[str, Any]] = []
+    if non_us_geo_warning and primary.get("trackId"):
+        target_countries: list[str] = []
+        for lg in non_en_langs:
+            cc = LANG_TO_NON_US_COUNTRY.get(lg[:2])
+            if cc and cc not in target_countries:
+                target_countries.append(cc)
+            if len(target_countries) >= 2:
+                break
+        for cc in target_countries:
+            geo_url = f"https://itunes.apple.com/lookup?id={primary['trackId']}&country={cc}"
+            geo_resp = fetch_url(geo_url, timeout=timeout)
+            if geo_resp.get("ok"):
+                try:
+                    geo_items = json.loads(geo_resp["text"]).get("results") or []
+                    if geo_items:
+                        geo_app = geo_items[0]
+                        non_us_samples.append(
+                            {
+                                "country": cc,
+                                "userRatingCount": int(geo_app.get("userRatingCount") or 0),
+                                "averageUserRating": (
+                                    round(float(geo_app["averageUserRating"]), 2)
+                                    if "averageUserRating" in geo_app
+                                    else None
+                                ),
+                            }
+                        )
+                except json.JSONDecodeError:
+                    pass
 
     return {
         "query": app_arg,
@@ -641,6 +865,8 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
         "found": True,
         "primary_app": primary,
         "non_us_geo_check_recommended": non_us_geo_warning,
+        "non_us_storefront_samples": non_us_samples,
+        "non_us_hidden_winner_detected": any(s["userRatingCount"] >= 20 for s in non_us_samples),
         "developer_sister_apps_count": len(sister_apps),
         "developer_sister_apps": sister_apps,
         "other_search_candidates": other_matches,
@@ -648,7 +874,7 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
 
 
 def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
-    """Build ready-to-shoot visual proof shotlist and TTS respelling hints (zero private jargon)."""
+    """Build public evidence manifest plus optional video shotlist & TTS hints (zero private jargon)."""
     shots: list[dict[str, str]] = []
     tts_hints: dict[str, str] = {}
 
@@ -659,27 +885,29 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
             {
                 "shot_id": "proof_01_aha_landing",
                 "url": final_url,
-                "focus_target": "首屏核心价值主张与免登录交互钩子实录",
+                "focus_target": "首屏核心价值主张、激活摩擦路径与广告像素线索",
                 "suggested_duration": "25-30s",
-                "visual_pattern": "首屏免登录交互实录",
+                "visual_pattern": "首屏交互与归因实录",
             }
         )
         key_urls = dom.get("discovered_key_urls") or {}
-        if "pricing" in key_urls:
+        pricing_url = (dom.get("pricing_forensics") or {}).get("url") or key_urls.get("pricing")
+        if pricing_url:
             shots.append(
                 {
                     "shot_id": "proof_02_pricing_paywall",
-                    "url": key_urls["pricing"],
-                    "focus_target": "默认勾选档位、免费层额度限制与收款通道域名高亮",
+                    "url": pricing_url,
+                    "focus_target": "默认勾选档位（周/年/积分包）、免费层重置规则与收款通道域名高亮",
                     "suggested_duration": "25-30s",
                     "visual_pattern": "定价档位与收款通道特写",
                 }
             )
-        if "privacy" in key_urls:
+        privacy_url = (dom.get("privacy_forensics") or {}).get("url") or key_urls.get("privacy")
+        if privacy_url:
             shots.append(
                 {
                     "shot_id": "proof_03_subprocessors_entity",
-                    "url": key_urls["privacy"],
+                    "url": privacy_url,
                     "focus_target": "红框圈出法定公司实名（Legal Entity）与第三方 Subprocessors API 列表",
                     "suggested_duration": "25-30s",
                     "visual_pattern": "隐私条款聚光灯特写",
@@ -691,7 +919,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                 {
                     "shot_id": "proof_04_sitemap_scale",
                     "url": sm["checked_url"],
-                    "focus_target": "滚动展示 Sitemap URL 总规模与高频程序化目录前缀",
+                    "focus_target": "展示 Sitemap URL 总规模、高频程序化目录前缀与 site: 收录抽检",
                     "suggested_duration": "25-30s",
                     "visual_pattern": "Sitemap 规模滚屏实锤",
                 }
@@ -715,6 +943,7 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                     "url": app["trackViewUrl"],
                     "focus_target": (
                         f"特写评分总数 ({app.get('userRatingCount')})、"
+                        f"上线天数 ({app.get('daysSinceRelease')}d)、"
                         f"断更天数 ({app.get('daysSinceLastUpdate')}d)、"
                         f"年龄分级 ({app.get('contentAdvisoryRating')}) 与开发者矩阵 ({apple.get('developer_sister_apps_count', 0)} 款兄弟应用)"
                     ),
@@ -723,7 +952,6 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
                 }
             )
         track_name = str(app.get("trackName") or "")
-        # Detect CamelCase coined brand names (e.g. LinkFlow -> Link Flow)
         camel_split = re.sub(r"([a-z])([A-Z])", r"\1 \2", track_name)
         if camel_split != track_name:
             tts_hints[track_name] = camel_split

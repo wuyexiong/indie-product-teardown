@@ -5,11 +5,16 @@ Checks:
   1. SKILL.md frontmatter, token-hygiene line caps, relative links, and zero-leakage
      isolation (SKILL.md must NOT auto-load examples/ or evals/ at runtime).
   2. LICENSE presence and evals/benchmark-cases.json schema integrity.
-  3. Unit & mock tests for scripts/osint_probe.py (App Store ID parsing, deep /pricing
-     & /privacy subprocessor scan, /llms.txt GEO detection, <sitemapindex> child drill-down,
-     >180d Abandonware & non-US geo flags, WAF compliance, and zero private jargon).
-  4. Structural, financial, anti-hallucination & zero-private-jargon linting on showcase
-     samples (and any custom report passed via `--check-report <path> --mode <A|B|C>`).
+  3. Unit & mock tests for scripts/osint_probe.py:
+     - Ad Pixels/MMPs/Web2App/CRO fingerprint detection
+     - Dedicated /pricing AND homepage pricing fallback (weekly/credits/intro offers)
+     - /privacy-policy fallback + international legal entities (LLC, OÜ, Pty Ltd)
+     - Ecosystem storefront links (Shopify, WordPress, Apple, Chrome)
+     - Multi-child <sitemapindex> prioritized drill-down (skipping static child [0])
+     - Automatic non-US App Storefront sampling & hidden winner detection
+     - >180d Abandonware detector, WAF compliance stop, and zero-jargon handoff
+  4. Structural, financial, anti-hallucination, Direct English Receipts & zero-private-jargon
+     linting on Mode A, Mode B, and Mode C showcase samples (or any `--check-report`).
 """
 
 from __future__ import annotations
@@ -109,7 +114,8 @@ def check_skill_structure() -> None:
 
     ok(
         f"Skill structure, MIT LICENSE, relative links, zero private jargon, and token budgets verified "
-        f"(SKILL.md={len(skill_lines)} lines)"
+        f"(SKILL.md={len(skill_lines)}L, playbook={len(playbook_path.read_text(encoding='utf-8').splitlines())}L, "
+        f"template={len(template_path.read_text(encoding='utf-8').splitlines())}L)"
     )
 
 
@@ -119,7 +125,9 @@ def check_osint_probe_units() -> None:
     ) == ("654321987", "de", None)
     assert osint_probe.parse_app_store_identifier("123456789", "us") == ("123456789", "us", None)
 
-    # Test deep probe_domain: SPA homepage + /pricing + /privacy + /llms.txt + <sitemapindex> 1-child drill-down
+    # 1. Test deep probe_domain: Ad Pixels, Web2App/CRO stacks, /pricing, /privacy-policy,
+    #    international entities, ecosystem links, /llms.txt, and multi-child <sitemapindex> drill-down
+    static_urls = "".join(f"<url><loc>https://demo.app/about-{i}</loc></url>" for i in range(4))
     child_urls = "".join(
         f"<url><loc>https://demo.app/convert/item-{i}</loc></url>" for i in range(215)
     ) + "<url><loc>https://demo.app/alternatives/rival</loc></url>"
@@ -132,8 +140,13 @@ def check_osint_probe_units() -> None:
             "headers": {"x-vercel-id": "iad1::123"},
             "text": (
                 "<html><head><title>Demo</title></head><body>"
+                "<script>fbq('init','123'); ttq.load('456');</script>"
+                "<script src='https://www.googletagmanager.com/gtag/js?id=AW-123456789'></script>"
+                "<script src='https://www.clarity.ms/tag/abc'></script>"
                 "<script src='https://r.wdfl.co/rw.js' data-rewardful='123'></script>"
-                "<a href='/pricing'>Pricing</a><a href='/privacy'>Privacy</a>"
+                "<a href='https://apps.shopify.com/demo-app'>Shopify</a>"
+                "<a href='https://wordpress.org/plugins/demo-wp/'>WordPress</a>"
+                "<a href='/pricing'>Pricing</a>"
                 "</body></html>"
             ),
         },
@@ -147,13 +160,13 @@ def check_osint_probe_units() -> None:
                 "<a href='https://app.lemonsqueezy.com/checkout'>Buy</a></body></html>"
             ),
         },
-        "https://demo.app/privacy": {
+        "https://demo.app/privacy-policy": {
             "ok": True,
             "status": 200,
-            "final_url": "https://demo.app/privacy",
+            "final_url": "https://demo.app/privacy-policy",
             "headers": {},
             "text": (
-                "<html><body>Operated by Northstar Indie Labs, LLC. "
+                "<html><body>Operated by Nordic Craft OÜ and Harbor Apps Pty Ltd. "
                 "Subprocessors: Deepgram, ElevenLabs, Stripe, Inc., and OpenAI, L.L.C.</body></html>"
             ),
         },
@@ -177,13 +190,23 @@ def check_osint_probe_units() -> None:
             "final_url": "https://demo.app/sitemap.xml",
             "headers": {},
             "text": (
-                "<sitemapindex><sitemap><loc>https://demo.app/sitemap-0.xml</loc></sitemap></sitemapindex>"
+                "<sitemapindex>"
+                "<sitemap><loc>https://demo.app/sitemap-static.xml</loc></sitemap>"
+                "<sitemap><loc>https://demo.app/sitemap-tools.xml</loc></sitemap>"
+                "</sitemapindex>"
             ),
         },
-        "https://demo.app/sitemap-0.xml": {
+        "https://demo.app/sitemap-static.xml": {
             "ok": True,
             "status": 200,
-            "final_url": "https://demo.app/sitemap-0.xml",
+            "final_url": "https://demo.app/sitemap-static.xml",
+            "headers": {},
+            "text": f"<urlset>{static_urls}</urlset>",
+        },
+        "https://demo.app/sitemap-tools.xml": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://demo.app/sitemap-tools.xml",
             "headers": {},
             "text": f"<urlset>{child_urls}</urlset>",
         },
@@ -195,42 +218,115 @@ def check_osint_probe_units() -> None:
     with patch.object(osint_probe, "fetch_url", side_effect=fake_fetch):
         dom = osint_probe.probe_domain("https://demo.app")
         assert dom["llms_txt_present"] is True
+        assert "meta_pixel" in dom["fingerprints"].get("ad_pixels_and_attribution", [])
+        assert "tiktok_pixel" in dom["fingerprints"].get("ad_pixels_and_attribution", [])
+        assert "google_ads_tag" in dom["fingerprints"].get("ad_pixels_and_attribution", [])
+        assert "microsoft_clarity" in dom["fingerprints"].get("retention_cro_and_lifecycle", [])
         assert "rewardful" in dom["fingerprints"].get("affiliate_and_growth", [])
         assert "lemonsqueezy" in dom["fingerprints"].get("payments_and_mor", [])
+        assert any("apps.shopify.com/" in s for s in dom["discovered_store_links"])
+        assert any("wordpress.org/plugins/" in s for s in dom["discovered_store_links"])
+        assert dom["pricing_forensics"]["source"] == "dedicated_pricing_page"
         assert dom["pricing_forensics"]["lifetime_deal_mentioned"] is True
         assert dom["pricing_forensics"]["byok_mentioned"] is True
         assert "deepgram" in dom["privacy_forensics"]["ai_and_infra_subprocessors"]
         assert "elevenlabs" in dom["privacy_forensics"]["ai_and_infra_subprocessors"]
-        assert dom["privacy_forensics"]["candidate_legal_entities"] == ["Northstar Indie Labs, LLC"]
+        assert "Nordic Craft OÜ" in dom["privacy_forensics"]["candidate_legal_entities"]
+        assert "Harbor Apps Pty Ltd" in dom["privacy_forensics"]["candidate_legal_entities"]
         assert dom["sitemap"]["pseo_likely"] is True
+        assert dom["sitemap"]["drilled_child_sitemap"]["url"] == "https://demo.app/sitemap-tools.xml"
         assert dom["sitemap"]["drilled_child_sitemap"]["url_count_in_file"] == 216
-        assert "/alternatives" in dom["sitemap"]["drilled_child_sitemap"]["competitor_intercept_prefixes"]
+        assert "/alternatives" in dom["sitemap"]["competitor_intercept_prefixes"]
         assert dom["sitemap"]["indexation_verification_query"] == "site:demo.app/convert"
 
-    # Test non-US geo check warning when US ratings < 5 on multi-language app
-    mock_itunes_geo = {
-        "ok": True,
-        "status": 200,
-        "text": json.dumps(
-            {
-                "results": [
-                    {
-                        "wrapperType": "software",
-                        "trackId": 777777,
-                        "artistId": 888888,
-                        "trackName": "KanaMaster",
-                        "userRatingCount": 2,
-                        "languageCodesISO2A": ["EN", "JA", "DE"],
-                    }
-                ]
-            }
-        ),
+    # 2. Test homepage pricing fallback (no /pricing link; weekly + intro offer + credits on homepage)
+    single_page_mocks: dict[str, dict[str, Any]] = {
+        "https://onepager.app": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://onepager.app/",
+            "headers": {},
+            "text": (
+                "<html><body>Try our intro offer: $1.99 for the first week, then $6.99/wk, "
+                "or buy 100 credits top-up! <script src='https://web2wave.com/sdk.js'></script></body></html>"
+            ),
+        },
     }
-    with patch.object(osint_probe, "fetch_url", return_value=mock_itunes_geo):
+    with patch.object(
+        osint_probe,
+        "fetch_url",
+        side_effect=lambda u, timeout=6.0: single_page_mocks.get(u, {"ok": False, "status": 404}),
+    ):
+        hp = osint_probe.probe_domain("https://onepager.app")
+        assert hp["pricing_forensics"]["checked"] is True
+        assert hp["pricing_forensics"]["source"] == "homepage_fallback"
+        assert hp["pricing_forensics"]["weekly_plan_mentioned"] is True
+        assert hp["pricing_forensics"]["intro_offer_mentioned"] is True
+        assert hp["pricing_forensics"]["credits_or_usage_mentioned"] is True
+        assert "web2wave" in hp["fingerprints"].get("paywall_and_web2app", [])
+
+    # 3. Test automatic non-US geo storefront sampling when US ratings < 5 on multi-language app
+    def fake_itunes_geo(url: str, timeout: float = 6.0) -> dict[str, Any]:
+        if "country=jp" in url:
+            return {
+                "ok": True,
+                "status": 200,
+                "text": json.dumps(
+                    {
+                        "results": [
+                            {
+                                "wrapperType": "software",
+                                "trackId": 777777,
+                                "userRatingCount": 185,
+                                "averageUserRating": 4.7,
+                            }
+                        ]
+                    }
+                ),
+            }
+        if "country=de" in url:
+            return {
+                "ok": True,
+                "status": 200,
+                "text": json.dumps(
+                    {
+                        "results": [
+                            {
+                                "wrapperType": "software",
+                                "trackId": 777777,
+                                "userRatingCount": 12,
+                                "averageUserRating": 4.4,
+                            }
+                        ]
+                    }
+                ),
+            }
+        return {
+            "ok": True,
+            "status": 200,
+            "text": json.dumps(
+                {
+                    "results": [
+                        {
+                            "wrapperType": "software",
+                            "trackId": 777777,
+                            "artistId": 888888,
+                            "trackName": "KanaMaster",
+                            "userRatingCount": 2,
+                            "languageCodesISO2A": ["EN", "JA", "DE"],
+                        }
+                    ]
+                }
+            ),
+        }
+
+    with patch.object(osint_probe, "fetch_url", side_effect=fake_itunes_geo):
         geo_res = osint_probe.probe_apple_store("777777", country="us")
         assert geo_res["non_us_geo_check_recommended"] is True
+        assert geo_res["non_us_hidden_winner_detected"] is True
+        assert any(s["country"] == "jp" and s["userRatingCount"] == 185 for s in geo_res["non_us_storefront_samples"])
 
-    # Test Abandonware detector (>180 days since update + >=100 ratings)
+    # 4. Test Abandonware detector (>180 days since update + >=100 ratings)
     ref_now = datetime(2026, 12, 4, tzinfo=timezone.utc)
     stale_app = osint_probe.format_itunes_app(
         {
@@ -249,7 +345,7 @@ def check_osint_probe_units() -> None:
     assert stale_app["daysSinceLastUpdate"] == 278
     assert stale_app["abandonwareOpportunity"] is True
 
-    # Verify strict anti-bot compliance stop on HTTP 403 / cf-mitigated
+    # 5. Verify strict anti-bot compliance stop on HTTP 403 / cf-mitigated
     err_403 = osint_probe.urllib.error.HTTPError(
         url="https://protected.app",
         code=403,
@@ -261,7 +357,7 @@ def check_osint_probe_units() -> None:
         blocked = osint_probe.fetch_url("https://protected.app")
         assert blocked["ok"] is False and blocked["anti_bot_or_waf_blocked"] is True
 
-    # Verify visual_shotlist & tts_pronunciation_hints generation (zero private jargon)
+    # 6. Verify visual_shotlist & tts_pronunciation_hints generation (zero private jargon)
     handoff = osint_probe.build_visual_handoff_pack(
         {
             "domain_forensics": dom,
@@ -282,8 +378,8 @@ def check_osint_probe_units() -> None:
     assert handoff["tts_pronunciation_hints"].get("LinkFlow") == "Link Flow"
 
     ok(
-        "scripts/osint_probe.py deep subpage scan, <sitemapindex> drill-down, Abandonware, "
-        "GEO /llms.txt, WAF compliance, and zero-jargon handoff tests passed"
+        "scripts/osint_probe.py Ad Pixels/Web2App/CRO, homepage pricing fallback, intl entities, "
+        "multi-child sitemap drill-down, auto non-US storefront sampling, Abandonware, and WAF tests passed"
     )
 
 
@@ -293,8 +389,8 @@ def check_benchmark_schema() -> None:
         fail("Missing evals/benchmark-cases.json")
     data = json.loads(bench_path.read_text(encoding="utf-8"))
     cases = data.get("cases", [])
-    if len(cases) < 6:
-        fail("evals/benchmark-cases.json must contain at least 6 regression cases")
+    if len(cases) < 9:
+        fail("evals/benchmark-cases.json must contain at least 9 regression cases")
 
     seen_ids: set[str] = set()
     modes_covered: set[str] = set()
@@ -336,8 +432,10 @@ def lint_report(report_path: Path, mode: str) -> None:
                 fail(f"{report_path.name} (Mode A) missing section heading starting with `{h}`")
         if "无公开" not in text and "盈亏平衡" not in text and "机会成本" not in text:
             fail(f"{report_path.name} (Mode A) missing anti-hallucination tag or break-even math")
-        if "拒付" not in text and "Chargeback" not in text and "IAP" not in text:
-            fail(f"{report_path.name} (Mode A) missing channel Chargeback / IAP risk check")
+        if "退款" not in text and "Refund" not in text:
+            fail(f"{report_path.name} (Mode A) missing refund-rate unit-economics check")
+        if "拒付" not in text and "Chargeback" not in text and "VAMP" not in text and "IAP" not in text:
+            fail(f"{report_path.name} (Mode A) missing channel Chargeback / VAMP / IAP risk check")
         if "Day 1" not in text or "Day 7" not in text:
             fail(f"{report_path.name} (Mode A) missing Day 1 ~ Day 7 validation checklist")
 
@@ -351,14 +449,19 @@ def lint_report(report_path: Path, mode: str) -> None:
             fail(f"{report_path.name} (Mode B) missing validation stop-loss checklist")
 
     elif mode == "C":
-        if "|" not in text or "Day 1" not in text:
-            fail(f"{report_path.name} (Mode C) must include comparison table and 7-day checklist")
+        for h in ("0.", "1.", "2.", "3.", "4."):
+            if not re.search(rf"^##+\s*{re.escape(h)}", text, flags=re.MULTILINE):
+                fail(f"{report_path.name} (Mode C) missing triage section `{h}`")
+        if "|" not in text or "Day 1" not in text or "Day 7" not in text:
+            fail(f"{report_path.name} (Mode C) must include comparison table and Day 1 ~ Day 7 checklist")
 
-    # Universal Shareability & On-Demand Video Storyboard Checks
-    if "Friend Pitch" not in text and "社交僚机" not in text:
-        fail(f"{report_path.name} missing 5s Friend Pitch / Wingman Social Currency")
-    if "实锤清单" not in text and "visual_shotlist" not in text:
-        fail(f"{report_path.name} missing 4-shot forensic visual proof list")
+    # Universal Executive Clarity, Verifiable Receipts & On-Demand Video Storyboard Checks
+    if "Friend Pitch" not in text and "定性金句" not in text and "社交僚机" not in text:
+        fail(f"{report_path.name} missing 5s Executive 1-liner / Friend Pitch")
+    if "实锤" not in text and "溯源清单" not in text and "visual_shotlist" not in text:
+        fail(f"{report_path.name} missing 4-item public proof manifest")
+    if "Direct English Receipts" not in text and "一手英文原证" not in text and "一手英文实证" not in text:
+        fail(f"{report_path.name} missing verbatim Direct English Receipts section")
     if re.search(r"接下来(我们)?看第[一二三四五六1-6]部分", text):
         fail(f"{report_path.name} contains banned laundry-list video transition")
 
@@ -391,7 +494,8 @@ def main(argv: list[str] | None = None) -> int:
     check_benchmark_schema()
     lint_report(REPO_ROOT / "examples" / "golden-teardown-sample.md", "A")
     lint_report(REPO_ROOT / "examples" / "fast-kill-sample.md", "B")
-    print("\nAll skill, OSINT probe, benchmark, and golden-example checks passed!")
+    lint_report(REPO_ROOT / "examples" / "triage-matrix-sample.md", "C")
+    print("\nAll skill, OSINT probe, benchmark, and golden-example (Modes A/B/C) checks passed!")
     return 0
 
 

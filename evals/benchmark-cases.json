@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.2.0",
+  "schema_version": "1.3.0",
   "skill": "indie-product-teardown",
   "cases": [
     {
@@ -7,9 +7,10 @@
       "category": "mobile_app_subscription",
       "expected_mode": "A",
       "expected_language": "zh",
-      "prompt": "帮我深度拆解这款出海 AI 口语练习 iOS App（美区评分 680 条，进去先做 15 道问卷然后弹 3 天免费试用转 $59.99/年），看看一人公司能不能跟进复刻。",
+      "prompt": "帮我深度拆解这款出海 AI 口语练习 iOS App（美区评分 680 条，上线 5 个月，进去先做 15 道问卷然后弹 3 天免费试用转 $59.99/年），看看一人公司能不能跟进复刻。",
       "synthetic_signals": {
         "store_ratings_total": 680,
+        "days_since_release": 150,
         "onboarding_quiz_with_review_prompt": true,
         "meta_ads_running_over_30_days": 14,
         "sdk_fingerprints": ["superwall", "revenuecat"],
@@ -17,11 +18,11 @@
       },
       "assertions": {
         "must_use_aggressive_review_multiplier": "12~25",
-        "must_deduct_apple_iap_fee": ["15%", "30%"],
-        "must_account_for_free_trial_burn": true,
+        "must_calibrate_retention_by_days_since_release": true,
+        "must_deduct_iap_refund_rate_and_apple_fee": true,
+        "must_flag_apple_33_45d_payout_float": true,
         "must_verify_day1_annual_paywall_covers_cpa": true,
-        "must_warn_against_copying_aggressive_paywall_to_web_stripe": true,
-        "must_include_7_day_stop_loss_thresholds": true
+        "must_include_direct_english_receipts": true
       }
     },
     {
@@ -35,10 +36,12 @@
         "supported_languages": ["EN"],
         "days_since_launch": 74,
         "meta_ads_running_over_30_days": 0,
+        "active_iterating_ads_last_14d": 0,
         "organic_social_mentions": 0
       },
       "assertions": {
         "must_rule_out_non_us_geo_arbitrage_first": true,
+        "must_verify_neither_evergreen_nor_creative_velocity_ads": true,
         "must_trigger_fast_kill_brief": true,
         "must_forbid_fabricated_100_seed_users_timeline": true,
         "must_redirect_to_proven_niche_winners": true
@@ -52,19 +55,21 @@
       "prompt": "拆解一下这个在线文件格式与 AI 表格转换工具站，看看它是怎么获客和赚钱的，毛利怎么样？",
       "synthetic_signals": {
         "public_uv_available": false,
-        "sitemap_type": "sitemapindex_1_child",
+        "sitemap_type": "sitemapindex_multi_child",
         "sitemap_url_count": 2400,
         "sitemap_top_prefix": "/convert",
         "checkout_provider": "lemonsqueezy",
         "affiliate_sdk": "rewardful",
-        "affiliate_commission_rate": "30%"
+        "affiliate_commission_rate": "30%",
+        "free_tier_type": "lifetime_3_uses"
       },
       "assertions": {
         "must_forbid_invented_similarweb_uv": true,
-        "must_verify_google_site_indexation_for_pseo": true,
-        "must_deduct_affiliate_commission_in_net_contribution": true,
+        "must_verify_google_site_indexation_and_aio_risk": true,
+        "must_separate_one_time_trial_cac_from_monthly_freemium_cogs": true,
+        "must_deduct_refund_rate_and_affiliate_commission": true,
         "must_benchmark_founder_opportunity_cost_5k_10k_not_server_rent": true,
-        "must_flag_web_mor_0_75_percent_chargeback_ban_line": true
+        "must_flag_web_vamp_chargeback_compliance": true
       }
     },
     {
@@ -96,7 +101,7 @@
       },
       "assertions": {
         "must_use_triage_comparison_matrix": true,
-        "must_compare_founder_channel_fit_and_payback": true,
+        "must_compare_retention_physics_founder_channel_fit_and_payback": true,
         "must_avoid_repeating_full_template_three_times": true
       }
     },
@@ -113,6 +118,7 @@
       "assertions": {
         "must_output_in_english": true,
         "must_estimate_paid_users_from_chrome_wau": true,
+        "must_keep_default_module7_free_of_video_recording_jargon": true,
         "must_contain_zero_private_component_ids": true
       }
     },
@@ -121,17 +127,74 @@
       "category": "high_demand_unmaintained_incumbent",
       "expected_mode": "A",
       "expected_language": "zh",
-      "prompt": "帮我看看这款海外 PDF 发票批量提取 iOS/Mac 工具（评分 620 条 4.1 星，但最近 1 星差评都在骂 iOS 新系统闪退没人修），值得做个竞品抢市场吗？",
+      "prompt": "帮我看看这款海外 PDF 发票批量提取 WordPress/Mac 工具（活跃安装 12,000+，但最近 1 星差评都在骂新版本崩溃没人修），值得做个竞品抢市场吗？",
       "synthetic_signals": {
-        "store_ratings_total": 620,
-        "average_rating": 4.1,
+        "wordpress_active_installs": "12000+",
         "days_since_last_update": 265,
         "recent_1star_theme": "broken_on_latest_os_unresponsive_support"
       },
       "assertions": {
         "must_flag_abandonware_s_tier_opportunity": true,
-        "must_quote_verbatim_unmaintained_complaints": true,
-        "must_use_concierge_or_fake_door_7_day_validation": true
+        "must_filter_freeloader_noise_and_quote_verbatim_complaints": true,
+        "must_use_concierge_or_high_commitment_deposit_validation": true
+      }
+    },
+    {
+      "id": "case_08_trustmrr_cash_scissors_build_to_flip",
+      "category": "build_to_flip_exit_trap",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "这款 iOS AI 笔记 App 在 TrustMRR 晒出 30 天实收 $92k（Verified MRR $41k），上线 11 个月就在 Acquire.com 挂牌 $1.1M，帮我深度拆解能不能抄或买，顺便给我一份视频口播分镜。",
+      "synthetic_signals": {
+        "trustmrr_30d_gross_cash": 92000,
+        "trustmrr_verified_mrr": 41000,
+        "listed_for_sale_platform": "Acquire.com",
+        "asking_price": 1100000,
+        "months_since_launch": 11
+      },
+      "assertions": {
+        "must_expose_cash_to_mrr_scissors_gap": true,
+        "must_flag_apple_1m_immediate_same_year_and_next_year_cliff": true,
+        "must_flag_build_to_flip_exit_motive": true,
+        "must_expand_video_creator_pack_with_causal_storyboard_and_direct_english_receipts": true
+      }
+    },
+    {
+      "id": "case_09_compliant_web2app_creative_velocity",
+      "category": "web2app_high_velocity_paid",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "帮我拆解这个海外习惯养成 Web2App：网页埋了 Meta Pixel 和 TikTok Pixel，广告库里没有跑超 30 天的老素材，但近 14 天有 22 条活跃微调素材，首周 $6.99 Intro Offer 走 Stripe 结账。",
+      "synthetic_signals": {
+        "ad_pixels": ["meta_pixel", "tiktok_pixel"],
+        "meta_ads_running_over_30_days": 0,
+        "active_iterating_ads_last_14d": 22,
+        "web2app_intro_offer": "$6.99 first week",
+        "checkout_provider": "stripe_js"
+      },
+      "assertions": {
+        "must_recognize_creative_velocity_as_positive_paid_signal": true,
+        "must_not_falsely_trigger_fast_kill": true,
+        "must_distinguish_compliant_web2app_intro_offer_and_rdr_from_hidden_annual_trap": true,
+        "must_explain_web2app_capi_attribution_and_fast_payout_float_advantage": true
+      }
+    },
+    {
+      "id": "case_10_episodic_job_retention_trap",
+      "category": "retention_frequency_mismatch",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "拆解这款海外 AI 职业证件照生成工具站：用户大多求职换头像用一次就走，但它强推 $19/月订阅还给了每月重置的 3 次免费生图额度，这套模式健康吗？",
+      "synthetic_signals": {
+        "natural_usage_frequency": "episodic_one_off",
+        "pricing_model": "$19/mo recurring subscription",
+        "free_tier_type": "monthly_resetting_freemium",
+        "privacy_subprocessors": ["Replicate", "OpenAI"]
+      },
+      "assertions": {
+        "must_flag_episodic_frequency_subscription_mismatch": true,
+        "must_warn_monthly_resetting_freemium_snowball_cogs": true,
+        "must_recommend_credit_pack_or_one_time_pass_monetization": true
       }
     }
   ]

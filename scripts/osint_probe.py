@@ -9,7 +9,10 @@ Collects publicly verifiable metadata without scraping behind auth or anti-bot g
   2. /llms.txt GEO detection + robots.txt & sitemap.xml (multi-child <sitemapindex> drill-down
      with prioritized pSEO sampling + Google indexation verification query).
   3. Official Apple iTunes Lookup/Search JSON API metadata, sister-app matrix, >180d Abandonware
-     detector, and automatic non-US storefront sampling when US ratings < 5 on multi-language apps.
+     detector, automatic non-US storefront sampling, Apple App Store RSS customer reviews, and
+     Google Play public metadata/reviews extraction.
+  4. Cold archive (--save-raw, default ./sources/osint_raw.json): writes complete raw captured JSON,
+     iTunes/Play metadata, and raw review lists to disk while keeping stdout a concise summary.
 
 Sandbox & Anti-Bot Contract:
   - If outbound network is disabled in the current agent sandbox, exits cleanly (code 0)
@@ -23,7 +26,9 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import gzip
+import html as html_lib
 import json
+from pathlib import Path
 import re
 import sys
 import urllib.error
@@ -32,8 +37,14 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
 
-USER_AGENT = "Mozilla/5.0 (compatible; IndieProductTeardownOSINT/1.3)"
+USER_AGENT = "Mozilla/5.0 (compatible; IndieProductTeardownOSINT/1.4)"
 MAX_BYTES = 524_288  # 512 KB cap per response to keep execution fast and polite
+DEFAULT_RAW_SAVE_PATH = "./sources/osint_raw.json"
+COLD_ARCHIVE_NOTICE = (
+    "./sources/ 仅作追溯与防 404 冷归档，下游消费方默认禁止全量读取。"
+    " (Cold archive for traceability & anti-404 preservation only; "
+    "downstream consumers must NOT read this file in full by default.)"
+)
 
 FINGERPRINT_PATTERNS: dict[str, dict[str, str]] = {
     "payments_and_mor": {
@@ -202,6 +213,128 @@ LOW_SIGNAL_SITEMAP_HINTS = (
 
 class NetworkUnavailableError(Exception):
     """Raised when sandbox or local environment blocks outbound network access."""
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def create_raw_collector(
+    url: str | None = None,
+    app: str | None = None,
+    play: str | None = None,
+    country: str = "us",
+) -> dict[str, Any]:
+    """Create container for complete raw OSINT capture persisted to --save-raw."""
+    return {
+        "schema_version": "1.0",
+        "captured_at": utc_now_iso(),
+        "archive_notice": COLD_ARCHIVE_NOTICE,
+        "inputs": {
+            "url": url,
+            "app": app,
+            "play": play,
+            "country": country,
+        },
+        "network_status": "ok",
+        "summary_report": {},
+        "fetched_urls": [],
+        "raw_captures": {
+            "domain": {
+                "pages": {},
+                "sitemaps": {},
+            },
+            "apple_itunes": {
+                "lookup_or_search_raw": None,
+                "sister_apps_matrix_raw": None,
+                "non_us_storefronts_raw": {},
+                "reviews_rss_raw": [],
+            },
+            "google_play": {
+                "json_ld_raw": [],
+                "metadata_full": None,
+            },
+        },
+        "raw_reviews": {
+            "all_reviews": [],
+            "negative_reviews": [],
+        },
+    }
+
+
+def record_fetched_url(
+    raw_collector: dict[str, Any] | None,
+    *,
+    url: str,
+    source_type: str,
+    resp: dict[str, Any],
+) -> None:
+    if raw_collector is None:
+        return
+    raw_collector["fetched_urls"].append(
+        {
+            "url": url,
+            "final_url": resp.get("final_url") or url,
+            "source_type": source_type,
+            "ok": bool(resp.get("ok")),
+            "status": resp.get("status"),
+            "anti_bot_or_waf_blocked": bool(resp.get("anti_bot_or_waf_blocked", False)),
+            "fetched_at": utc_now_iso(),
+            "content_length": len(resp.get("text") or "") if resp.get("ok") else 0,
+            "reason": resp.get("reason"),
+        }
+    )
+
+
+def html_to_plain_text(html: str) -> str:
+    """Convert raw HTML into clean human-readable text for cold-archive storage."""
+    cleaned = re.sub(
+        r"<(script|style|noscript|svg)\b[^>]*>.*?</\1>",
+        " ",
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    cleaned = re.sub(r"<!--.*?-->", " ", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(
+        r"</?(?:p|div|li|tr|br|hr|section|article|header|footer|h[1-6])\b[^>]*>",
+        "\n",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = html_lib.unescape(cleaned)
+    lines = [re.sub(r"[ \t\r\f\v]+", " ", ln).strip() for ln in cleaned.splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def summarize_reviews(reviews: list[dict[str, Any]], countries: list[str]) -> dict[str, Any]:
+    """Build compact review counts for stdout without printing review text."""
+    dist: dict[str, int] = {str(star): 0 for star in range(1, 6)}
+    neg_count = 0
+    for rev in reviews:
+        rating = rev.get("rating")
+        if isinstance(rating, int) and 1 <= rating <= 5:
+            dist[str(rating)] += 1
+            if rating <= 3:
+                neg_count += 1
+    return {
+        "fetched_count": len(reviews),
+        "negative_1_to_3_star_count": neg_count,
+        "rating_distribution": dist,
+        "countries_sampled": countries,
+    }
+
+
+def append_raw_reviews(
+    raw_collector: dict[str, Any] | None, reviews: list[dict[str, Any]]
+) -> None:
+    if raw_collector is None or not reviews:
+        return
+    bucket = raw_collector["raw_reviews"]
+    bucket["all_reviews"].extend(reviews)
+    bucket["negative_reviews"].extend(
+        rev for rev in reviews if isinstance(rev.get("rating"), int) and rev["rating"] <= 3
+    )
 
 
 def fetch_url(url: str, timeout: float = 6.0) -> dict[str, Any]:
@@ -470,14 +603,23 @@ def extract_privacy_forensics(html: str) -> dict[str, Any]:
     }
 
 
-def parse_sitemap_xml(xml_text: str) -> dict[str, Any]:
-    """Parse standard sitemap <urlset> or <sitemapindex> without namespace friction."""
+def extract_sitemap_locs(xml_text: str) -> tuple[str, list[str]]:
+    """Return (root_tag, all_locs) for a sitemap <sitemapindex> or <urlset>."""
     cleaned = re.sub(r'\sxmlns(:\w+)?="[^"]+"', "", xml_text, count=5)
     root = ET.fromstring(cleaned)
     tag = root.tag.split("}")[-1].lower()
-
     if tag == "sitemapindex":
         locs = [el.text.strip() for el in root.findall(".//sitemap/loc") if el.text]
+        return "sitemapindex", locs
+    locs = [el.text.strip() for el in root.findall(".//url/loc") if el.text]
+    return "urlset", locs
+
+
+def parse_sitemap_xml(xml_text: str) -> dict[str, Any]:
+    """Parse standard sitemap <urlset> or <sitemapindex> without namespace friction."""
+    tag, locs = extract_sitemap_locs(xml_text)
+
+    if tag == "sitemapindex":
         return {
             "type": "sitemapindex",
             "child_sitemap_count": len(locs),
@@ -485,7 +627,6 @@ def parse_sitemap_xml(xml_text: str) -> dict[str, Any]:
             "pseo_likely": len(locs) >= 5,
         }
 
-    locs = [el.text.strip() for el in root.findall(".//url/loc") if el.text]
     prefix_counter: Counter[str] = Counter()
     for loc in locs:
         parsed = urllib.parse.urlparse(loc)
@@ -520,9 +661,14 @@ def rank_child_sitemaps(children: list[str]) -> list[str]:
     return sorted(children, key=score)
 
 
-def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
+def probe_domain(
+    raw_url: str,
+    timeout: float = 6.0,
+    raw_collector: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     url = normalize_url(raw_url)
     home_resp = fetch_url(url, timeout=timeout)
+    record_fetched_url(raw_collector, url=url, source_type="homepage", resp=home_resp)
     if not home_resp.get("ok"):
         return {
             "target_url": url,
@@ -530,6 +676,13 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
             "anti_bot_or_waf_blocked": home_resp.get("anti_bot_or_waf_blocked", False),
             "reason": home_resp.get("reason"),
         }
+
+    raw_domain_pages = (
+        raw_collector["raw_captures"]["domain"]["pages"] if raw_collector is not None else None
+    )
+    raw_domain_sitemaps = (
+        raw_collector["raw_captures"]["domain"]["sitemaps"] if raw_collector is not None else None
+    )
 
     # Update origin in case of redirect (e.g. non-www -> www)
     final_parsed = urllib.parse.urlparse(home_resp["final_url"])
@@ -540,13 +693,33 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     hosting = extract_hosting_clues(home_resp["headers"])
     key_urls = signals.get("discovered_key_urls") or {}
 
+    if raw_domain_pages is not None:
+        raw_domain_pages["homepage"] = {
+            "url": url,
+            "final_url": home_resp["final_url"],
+            "status": home_resp.get("status"),
+            "headers": home_resp.get("headers") or {},
+            "discovered_key_urls": dict(key_urls),
+            "discovered_store_links": list(signals.get("discovered_store_links") or []),
+            "plain_text": html_to_plain_text(home_resp["text"]),
+        }
+
     # Scan homepage pricing as baseline, then enrich with dedicated /pricing (or /plans) if present
     home_pricing = extract_pricing_clues(home_resp["text"])
     pricing_forensics: dict[str, Any] = {"checked": False}
     pricing_url = key_urls.get("pricing")
     if pricing_url and urllib.parse.urlparse(pricing_url).netloc == host_domain:
         pr_resp = fetch_url(pricing_url, timeout=timeout)
+        record_fetched_url(raw_collector, url=pricing_url, source_type="pricing", resp=pr_resp)
         if pr_resp.get("ok"):
+            if raw_domain_pages is not None:
+                raw_domain_pages["pricing"] = {
+                    "url": pricing_url,
+                    "final_url": pr_resp["final_url"],
+                    "status": pr_resp.get("status"),
+                    "headers": pr_resp.get("headers") or {},
+                    "plain_text": html_to_plain_text(pr_resp["text"]),
+                }
             pr_sig = scan_html_signals(pr_resp["text"], pr_resp["final_url"])
             signals["fingerprints"] = merge_fingerprints(signals["fingerprints"], pr_sig["fingerprints"])
             merged_pricing = merge_pricing_clues(extract_pricing_clues(pr_resp["text"]), home_pricing)
@@ -576,8 +749,17 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
 
     for pv_url in privacy_candidates:
         pv_resp = fetch_url(pv_url, timeout=timeout)
+        record_fetched_url(raw_collector, url=pv_url, source_type="privacy", resp=pv_resp)
         if pv_resp.get("ok"):
             key_urls["privacy"] = pv_resp["final_url"]
+            if raw_domain_pages is not None:
+                raw_domain_pages["privacy"] = {
+                    "url": pv_url,
+                    "final_url": pv_resp["final_url"],
+                    "status": pv_resp.get("status"),
+                    "headers": pv_resp.get("headers") or {},
+                    "plain_text": html_to_plain_text(pv_resp["text"]),
+                }
             pv_sig = scan_html_signals(pv_resp["text"], pv_resp["final_url"])
             signals["fingerprints"] = merge_fingerprints(signals["fingerprints"], pv_sig["fingerprints"])
             privacy_forensics = {
@@ -590,7 +772,16 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     subproc_url = key_urls.get("subprocessors")
     if subproc_url and urllib.parse.urlparse(subproc_url).netloc == host_domain:
         sp_resp = fetch_url(subproc_url, timeout=timeout)
+        record_fetched_url(raw_collector, url=subproc_url, source_type="subprocessors", resp=sp_resp)
         if sp_resp.get("ok"):
+            if raw_domain_pages is not None:
+                raw_domain_pages["subprocessors"] = {
+                    "url": subproc_url,
+                    "final_url": sp_resp["final_url"],
+                    "status": sp_resp.get("status"),
+                    "headers": sp_resp.get("headers") or {},
+                    "plain_text": html_to_plain_text(sp_resp["text"]),
+                }
             sp_data = extract_privacy_forensics(sp_resp["text"])
             if privacy_forensics.get("checked"):
                 existing_sp = list(privacy_forensics.get("ai_and_infra_subprocessors") or [])
@@ -603,17 +794,35 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
                 privacy_forensics = {"checked": True, "url": sp_resp["final_url"], **sp_data}
 
     # Probe /llms.txt for 2025-2026 GEO / AI Search optimization signal
-    llms_resp = fetch_url(f"{final_origin}/llms.txt", timeout=timeout)
+    llms_url = f"{final_origin}/llms.txt"
+    llms_resp = fetch_url(llms_url, timeout=timeout)
+    record_fetched_url(raw_collector, url=llms_url, source_type="llms_txt", resp=llms_resp)
     llms_txt_present = bool(
         llms_resp.get("ok")
         and len(llms_resp.get("text", "").strip()) > 20
         and "<html" not in llms_resp.get("text", "")[:200].lower()
     )
+    if llms_txt_present and raw_domain_pages is not None:
+        raw_domain_pages["llms_txt"] = {
+            "url": llms_url,
+            "final_url": llms_resp["final_url"],
+            "status": llms_resp.get("status"),
+            "raw_text": llms_resp["text"],
+        }
 
     # Check robots.txt for custom Sitemap URLs
     sitemap_urls: list[str] = []
-    robots_resp = fetch_url(f"{final_origin}/robots.txt", timeout=timeout)
+    robots_url = f"{final_origin}/robots.txt"
+    robots_resp = fetch_url(robots_url, timeout=timeout)
+    record_fetched_url(raw_collector, url=robots_url, source_type="robots_txt", resp=robots_resp)
     if robots_resp.get("ok"):
+        if raw_domain_pages is not None:
+            raw_domain_pages["robots_txt"] = {
+                "url": robots_url,
+                "final_url": robots_resp["final_url"],
+                "status": robots_resp.get("status"),
+                "raw_text": robots_resp["text"],
+            }
         for line in robots_resp["text"].splitlines():
             if line.lower().startswith("sitemap:"):
                 sm = line.split(":", 1)[1].strip()
@@ -623,9 +832,22 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
     target_sitemap = sitemap_urls[0] if sitemap_urls else f"{final_origin}/sitemap.xml"
     sitemap_summary: dict[str, Any] = {"checked_url": target_sitemap, "found": False}
     sm_resp = fetch_url(target_sitemap, timeout=timeout)
+    record_fetched_url(raw_collector, url=target_sitemap, source_type="sitemap", resp=sm_resp)
     if sm_resp.get("ok") and "<" in sm_resp["text"][:200]:
         try:
+            sm_tag, sm_all_locs = extract_sitemap_locs(sm_resp["text"])
             parsed_sm = parse_sitemap_xml(sm_resp["text"])
+            raw_sm_entry: dict[str, Any] = {
+                "root_url": target_sitemap,
+                "type": sm_tag,
+                "all_locs_count": len(sm_all_locs),
+            }
+            if sm_tag == "sitemapindex":
+                raw_sm_entry["all_child_sitemaps"] = sm_all_locs
+                raw_sm_entry["drilled_children"] = []
+            else:
+                raw_sm_entry["urls"] = sm_all_locs
+
             # Drill into up to 3 prioritized child sitemaps so static child [0] cannot hide pSEO pools
             if parsed_sm.get("type") == "sitemapindex" and parsed_sm.get("sample_child_sitemaps"):
                 ranked_children = rank_child_sitemaps(parsed_sm["sample_child_sitemaps"])[:3]
@@ -636,8 +858,12 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
 
                 for drill_target in ranked_children:
                     child_resp = fetch_url(drill_target, timeout=timeout)
+                    record_fetched_url(
+                        raw_collector, url=drill_target, source_type="sitemap_child", resp=child_resp
+                    )
                     if child_resp.get("ok") and "<" in child_resp["text"][:200]:
                         try:
+                            child_tag, child_locs = extract_sitemap_locs(child_resp["text"])
                             child_parsed = parse_sitemap_xml(child_resp["text"])
                             if child_parsed.get("type") == "urlset":
                                 entry = {
@@ -654,6 +880,14 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
                                 for ip in child_parsed["competitor_intercept_prefixes"]:
                                     if ip not in agg_intercepts:
                                         agg_intercepts.append(ip)
+                                if raw_domain_sitemaps is not None and child_tag == "urlset":
+                                    raw_sm_entry["drilled_children"].append(
+                                        {
+                                            "url": drill_target,
+                                            "url_count": len(child_locs),
+                                            "urls": child_locs,
+                                        }
+                                    )
                         except ET.ParseError:
                             pass
 
@@ -666,6 +900,9 @@ def probe_domain(raw_url: str, timeout: float = 6.0) -> dict[str, Any]:
                     parsed_sm["competitor_intercept_prefixes"] = agg_intercepts
                     if total_sampled_urls >= 200:
                         parsed_sm["pseo_likely"] = True
+
+            if raw_domain_sitemaps is not None:
+                raw_domain_sitemaps.update(raw_sm_entry)
 
             # Provide exact Google indexation reality-check query when pSEO is suspected
             top_prefixes = (
@@ -765,17 +1002,114 @@ def format_itunes_app(item: dict[str, Any], now: datetime | None = None) -> dict
     }
 
 
-def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -> dict[str, Any]:
+def _extract_rss_label(obj: Any) -> str | None:
+    if isinstance(obj, dict):
+        val = obj.get("label")
+        return str(val) if val is not None else None
+    if isinstance(obj, (str, int, float)):
+        return str(obj)
+    return None
+
+
+def parse_apple_reviews_rss(payload: dict[str, Any], country: str) -> list[dict[str, Any]]:
+    """Parse Apple iTunes customer reviews JSON RSS payload into normalized review dicts."""
+    feed = payload.get("feed")
+    if not isinstance(feed, dict):
+        return []
+    raw_entries = feed.get("entry")
+    if isinstance(raw_entries, dict):
+        entries = [raw_entries]
+    elif isinstance(raw_entries, list):
+        entries = raw_entries
+    else:
+        return []
+
+    parsed: list[dict[str, Any]] = []
+    for entry in entries:
+        if not isinstance(entry, dict) or "im:rating" not in entry:
+            continue
+        rating_str = _extract_rss_label(entry.get("im:rating"))
+        try:
+            rating = int(str(rating_str))
+        except (TypeError, ValueError):
+            continue
+        author_obj = entry.get("author")
+        author_name = (
+            _extract_rss_label(author_obj.get("name")) if isinstance(author_obj, dict) else None
+        )
+        vote_sum_raw = _extract_rss_label(entry.get("im:voteSum"))
+        vote_count_raw = _extract_rss_label(entry.get("im:voteCount"))
+        parsed.append(
+            {
+                "source": "apple_app_store",
+                "country": country,
+                "id": _extract_rss_label(entry.get("id")),
+                "rating": rating,
+                "title": _extract_rss_label(entry.get("title")) or "",
+                "content": _extract_rss_label(entry.get("content")) or "",
+                "author": author_name,
+                "version": _extract_rss_label(entry.get("im:version")),
+                "updated": _extract_rss_label(entry.get("updated")),
+                "vote_sum": int(vote_sum_raw) if str(vote_sum_raw or "").isdigit() else 0,
+                "vote_count": int(vote_count_raw) if str(vote_count_raw or "").isdigit() else 0,
+            }
+        )
+    return parsed
+
+
+def fetch_apple_reviews(
+    track_id: int | str,
+    country: str,
+    timeout: float = 6.0,
+    raw_collector: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    reviews_url = (
+        f"https://itunes.apple.com/{country}/rss/customerreviews/id={track_id}/sortBy=mostRecent/json"
+    )
+    resp = fetch_url(reviews_url, timeout=timeout)
+    record_fetched_url(raw_collector, url=reviews_url, source_type="itunes_reviews_rss", resp=resp)
+    if not resp.get("ok"):
+        return []
+    try:
+        payload = json.loads(resp["text"])
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(payload, dict) or "feed" not in payload:
+        return []
+
+    if raw_collector is not None:
+        raw_collector["raw_captures"]["apple_itunes"]["reviews_rss_raw"].append(
+            {
+                "country": country,
+                "url": reviews_url,
+                "payload": payload,
+            }
+        )
+
+    reviews = parse_apple_reviews_rss(payload, country=country)
+    append_raw_reviews(raw_collector, reviews)
+    return reviews
+
+
+def probe_apple_store(
+    app_arg: str,
+    country: str = "us",
+    timeout: float = 6.0,
+    raw_collector: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     app_id, resolved_country, search_term = parse_app_store_identifier(app_arg, country)
 
     if app_id:
         api_url = f"https://itunes.apple.com/lookup?id={urllib.parse.quote(app_id)}&country={resolved_country}"
+        source_type = "itunes_lookup"
     else:
         assert search_term is not None
         q = urllib.parse.quote(search_term)
         api_url = f"https://itunes.apple.com/search?term={q}&entity=software,macSoftware&limit=3&country={resolved_country}"
+        source_type = "itunes_search"
 
     resp = fetch_url(api_url, timeout=timeout)
+    record_fetched_url(raw_collector, url=api_url, source_type=source_type, resp=resp)
     if not resp.get("ok"):
         return {"query": app_arg, "found": False, "reason": resp.get("reason")}
 
@@ -783,6 +1117,9 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
         payload = json.loads(resp["text"])
     except json.JSONDecodeError:
         return {"query": app_arg, "found": False, "reason": "Invalid JSON from iTunes API"}
+
+    if raw_collector is not None:
+        raw_collector["raw_captures"]["apple_itunes"]["lookup_or_search_raw"] = payload
 
     results = payload.get("results") or []
     if not results:
@@ -800,9 +1137,17 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
             f"&entity=software,macSoftware&limit=15&country={resolved_country}"
         )
         matrix_resp = fetch_url(matrix_url, timeout=timeout)
+        record_fetched_url(
+            raw_collector, url=matrix_url, source_type="itunes_artist_matrix", resp=matrix_resp
+        )
         if matrix_resp.get("ok"):
             try:
-                matrix_data = json.loads(matrix_resp["text"]).get("results") or []
+                matrix_payload = json.loads(matrix_resp["text"])
+                if raw_collector is not None:
+                    raw_collector["raw_captures"]["apple_itunes"]["sister_apps_matrix_raw"] = (
+                        matrix_payload
+                    )
+                matrix_data = matrix_payload.get("results") or []
                 for entry in matrix_data:
                     if entry.get("wrapperType") == "software" and entry.get("trackId") != primary["trackId"]:
                         sister_apps.append(
@@ -840,9 +1185,17 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
         for cc in target_countries:
             geo_url = f"https://itunes.apple.com/lookup?id={primary['trackId']}&country={cc}"
             geo_resp = fetch_url(geo_url, timeout=timeout)
+            record_fetched_url(
+                raw_collector, url=geo_url, source_type="itunes_geo_sample", resp=geo_resp
+            )
             if geo_resp.get("ok"):
                 try:
-                    geo_items = json.loads(geo_resp["text"]).get("results") or []
+                    geo_payload = json.loads(geo_resp["text"])
+                    if raw_collector is not None:
+                        raw_collector["raw_captures"]["apple_itunes"]["non_us_storefronts_raw"][cc] = (
+                            geo_payload
+                        )
+                    geo_items = geo_payload.get("results") or []
                     if geo_items:
                         geo_app = geo_items[0]
                         non_us_samples.append(
@@ -859,6 +1212,31 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
                 except json.JSONDecodeError:
                     pass
 
+    # Fetch public App Store customer reviews RSS (full reviews archived to disk; counts only in stdout)
+    fetched_reviews: list[dict[str, Any]] = []
+    review_countries: list[str] = []
+    if primary.get("trackId"):
+        primary_reviews = fetch_apple_reviews(
+            primary["trackId"],
+            country=resolved_country,
+            timeout=timeout,
+            raw_collector=raw_collector,
+        )
+        review_countries.append(resolved_country)
+        fetched_reviews.extend(primary_reviews)
+
+        if not primary_reviews and non_us_samples:
+            top_geo = max(non_us_samples, key=lambda item: item["userRatingCount"])
+            if top_geo["userRatingCount"] > 0 and top_geo["country"] not in review_countries:
+                geo_reviews = fetch_apple_reviews(
+                    primary["trackId"],
+                    country=top_geo["country"],
+                    timeout=timeout,
+                    raw_collector=raw_collector,
+                )
+                review_countries.append(top_geo["country"])
+                fetched_reviews.extend(geo_reviews)
+
     return {
         "query": app_arg,
         "country": resolved_country,
@@ -870,6 +1248,305 @@ def probe_apple_store(app_arg: str, country: str = "us", timeout: float = 6.0) -
         "developer_sister_apps_count": len(sister_apps),
         "developer_sister_apps": sister_apps,
         "other_search_candidates": other_matches,
+        "reviews_summary": summarize_reviews(fetched_reviews, review_countries),
+    }
+
+
+def parse_google_play_identifier(play_arg: str, default_country: str = "us") -> tuple[str | None, str]:
+    """Return (package_id, country_code) from a Google Play URL or Android package ID."""
+    cleaned = play_arg.strip()
+    if "play.google.com/store/apps" in cleaned.lower():
+        parsed = urllib.parse.urlparse(normalize_url(cleaned))
+        qs = urllib.parse.parse_qs(parsed.query)
+        pkg = (qs.get("id") or [None])[0]
+        gl = (qs.get("gl") or [default_country])[0]
+        return (pkg.strip() if pkg else None), gl.lower()
+
+    if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+", cleaned):
+        return cleaned, default_country.lower()
+
+    return None, default_country.lower()
+
+
+def extract_google_play_json_ld(html: str) -> list[dict[str, Any]]:
+    """Extract all valid JSON-LD objects embedded in a Google Play page."""
+    results: list[dict[str, Any]] = []
+    for match in re.finditer(
+        r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    ):
+        raw_blob = match.group(1).strip()
+        if not raw_blob:
+            continue
+        try:
+            obj = json.loads(raw_blob)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            results.append(obj)
+        elif isinstance(obj, list):
+            results.extend(item for item in obj if isinstance(item, dict))
+    return results
+
+
+def _walk_play_af_reviews(node: Any, country: str, out: list[dict[str, Any]]) -> None:
+    if not isinstance(node, list):
+        return
+    if (
+        len(node) >= 6
+        and isinstance(node[0], str)
+        and len(node[0]) >= 6
+        and isinstance(node[1], list)
+        and len(node[1]) >= 1
+        and isinstance(node[1][0], str)
+        and isinstance(node[2], int)
+        and 1 <= node[2] <= 5
+        and isinstance(node[4], str)
+        and len(node[4].strip()) >= 3
+        and isinstance(node[5], list)
+        and len(node[5]) >= 1
+        and isinstance(node[5][0], int)
+        and node[5][0] > 1_000_000_000
+    ):
+        updated_iso: str | None = None
+        try:
+            updated_iso = (
+                datetime.fromtimestamp(node[5][0], tz=timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+        except (OSError, OverflowError, ValueError):
+            updated_iso = None
+        vote_count = node[6] if len(node) > 6 and isinstance(node[6], int) else 0
+        version = node[10] if len(node) > 10 and isinstance(node[10], str) else None
+        out.append(
+            {
+                "source": "google_play",
+                "country": country,
+                "id": node[0],
+                "rating": node[2],
+                "title": "",
+                "content": node[4].strip(),
+                "author": node[1][0].strip(),
+                "version": version,
+                "updated": updated_iso,
+                "vote_sum": vote_count,
+                "vote_count": vote_count,
+            }
+        )
+        return
+
+    for child in node:
+        if isinstance(child, list):
+            _walk_play_af_reviews(child, country, out)
+
+
+def extract_google_play_reviews(
+    html: str, json_ld_list: list[dict[str, Any]], country: str
+) -> list[dict[str, Any]]:
+    """Extract embedded public reviews from Google Play JSON-LD or AF_initDataCallback blocks."""
+    raw_found: list[dict[str, Any]] = []
+
+    for obj in json_ld_list:
+        reviews = obj.get("review")
+        if isinstance(reviews, dict):
+            reviews = [reviews]
+        if not isinstance(reviews, list):
+            continue
+        for rev in reviews:
+            if not isinstance(rev, dict):
+                continue
+            rating_obj = rev.get("reviewRating") or {}
+            rating_val = rating_obj.get("ratingValue") if isinstance(rating_obj, dict) else None
+            try:
+                rating = int(round(float(str(rating_val))))
+            except (TypeError, ValueError):
+                continue
+            body = str(rev.get("reviewBody") or "").strip()
+            if not body:
+                continue
+            author_obj = rev.get("author")
+            author = (
+                author_obj.get("name")
+                if isinstance(author_obj, dict)
+                else (str(author_obj) if author_obj else None)
+            )
+            raw_found.append(
+                {
+                    "source": "google_play",
+                    "country": country,
+                    "id": rev.get("@id"),
+                    "rating": rating,
+                    "title": str(rev.get("name") or ""),
+                    "content": body,
+                    "author": author,
+                    "version": None,
+                    "updated": rev.get("datePublished"),
+                    "vote_sum": 0,
+                    "vote_count": 0,
+                }
+            )
+
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"AF_initDataCallback\s*\(\s*\{", html):
+        data_pos = html.find("data:", match.end(), min(len(html), match.end() + 400))
+        if data_pos == -1:
+            continue
+        start = data_pos + len("data:")
+        while start < len(html) and html[start].isspace():
+            start += 1
+        if start >= len(html) or html[start] not in ("[", "{"):
+            continue
+        try:
+            parsed_data, _ = decoder.raw_decode(html, start)
+        except json.JSONDecodeError:
+            continue
+        _walk_play_af_reviews(parsed_data, country, raw_found)
+
+    deduped: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for rev in raw_found:
+        key = str(rev.get("id") or rev.get("content") or "")
+        if key and key not in seen:
+            seen.add(key)
+            deduped.append(rev)
+    return deduped
+
+
+def probe_google_play(
+    play_arg: str,
+    country: str = "us",
+    timeout: float = 6.0,
+    raw_collector: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    pkg_id, resolved_country = parse_google_play_identifier(play_arg, default_country=country)
+    if not pkg_id:
+        return {
+            "query": play_arg,
+            "found": False,
+            "reason": "Could not parse Google Play package ID from input",
+        }
+
+    play_url = (
+        f"https://play.google.com/store/apps/details?id={urllib.parse.quote(pkg_id)}"
+        f"&hl=en&gl={resolved_country}"
+    )
+    resp = fetch_url(play_url, timeout=timeout)
+    record_fetched_url(raw_collector, url=play_url, source_type="google_play_store", resp=resp)
+    if not resp.get("ok"):
+        return {
+            "query": play_arg,
+            "packageId": pkg_id,
+            "country": resolved_country,
+            "found": False,
+            "anti_bot_or_waf_blocked": resp.get("anti_bot_or_waf_blocked", False),
+            "reason": resp.get("reason"),
+        }
+
+    html = resp["text"]
+    json_ld_list = extract_google_play_json_ld(html)
+    app_ld = next(
+        (
+            obj
+            for obj in json_ld_list
+            if str(obj.get("@type") or "").lower() in ("softwareapplication", "mobileapplication")
+        ),
+        json_ld_list[0] if json_ld_list else {},
+    )
+
+    title = app_ld.get("name")
+    if not title:
+        t_match = re.search(r"<title[^>]*>(.*?)</title>", html, flags=re.IGNORECASE | re.DOTALL)
+        if t_match:
+            title = re.sub(r"\s*-\s*Apps on Google Play\s*$", "", html_lib.unescape(t_match.group(1)).strip())
+
+    author_obj = app_ld.get("author")
+    developer = (
+        author_obj.get("name")
+        if isinstance(author_obj, dict)
+        else (str(author_obj) if author_obj else None)
+    )
+
+    agg = app_ld.get("aggregateRating") if isinstance(app_ld.get("aggregateRating"), dict) else {}
+    rating_val = agg.get("ratingValue")
+    rating_count_val = agg.get("ratingCount")
+    try:
+        rating = round(float(str(rating_val)), 2) if rating_val is not None else None
+    except ValueError:
+        rating = None
+    try:
+        rating_count = int(str(rating_count_val).replace(",", "")) if rating_count_val is not None else None
+    except ValueError:
+        rating_count = None
+
+    offers = app_ld.get("offers")
+    offer_obj = offers[0] if isinstance(offers, list) and offers else (offers if isinstance(offers, dict) else {})
+    price = str(offer_obj.get("price")) if isinstance(offer_obj, dict) and offer_obj.get("price") is not None else None
+    currency = offer_obj.get("priceCurrency") if isinstance(offer_obj, dict) else None
+
+    installs_bracket: str | None = None
+    inst_match = re.search(r'\["(\d[\d,\.]*[KMB]?\+)",\s*\d+,\s*\d+', html)
+    if not inst_match:
+        inst_match = re.search(
+            r">(\d[\d,\.]*[KMB]?\+)\s*</[^>]+>\s*<[^>]*>\s*Downloads\b",
+            html,
+            flags=re.IGNORECASE,
+        )
+    if inst_match:
+        installs_bracket = inst_match.group(1)
+
+    updated_on: str | None = None
+    upd_match = re.search(
+        r"Updated on\s*</[^>]+>\s*<[^>]*>\s*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})\s*<",
+        html,
+    )
+    if upd_match:
+        updated_on = upd_match.group(1)
+
+    reviews = extract_google_play_reviews(html, json_ld_list, country=resolved_country)
+    append_raw_reviews(raw_collector, reviews)
+
+    full_meta = {
+        "packageId": pkg_id,
+        "country": resolved_country,
+        "url": resp["final_url"],
+        "title": title,
+        "developer": developer,
+        "category": app_ld.get("applicationCategory"),
+        "operatingSystem": app_ld.get("operatingSystem"),
+        "contentRating": app_ld.get("contentRating"),
+        "rating": rating,
+        "ratingCount": rating_count,
+        "installsBracket": installs_bracket,
+        "price": price,
+        "currency": currency,
+        "updatedOn": updated_on,
+        "description": app_ld.get("description"),
+        "headers": resp.get("headers") or {},
+    }
+
+    if raw_collector is not None:
+        raw_collector["raw_captures"]["google_play"]["json_ld_raw"] = json_ld_list
+        raw_collector["raw_captures"]["google_play"]["metadata_full"] = full_meta
+
+    return {
+        "query": play_arg,
+        "packageId": pkg_id,
+        "country": resolved_country,
+        "found": bool(title or json_ld_list or installs_bracket),
+        "title": title,
+        "developer": developer,
+        "category": app_ld.get("applicationCategory"),
+        "contentRating": app_ld.get("contentRating"),
+        "rating": rating,
+        "ratingCount": rating_count,
+        "installsBracket": installs_bracket,
+        "price": price,
+        "currency": currency,
+        "updatedOn": updated_on,
+        "url": resp["final_url"],
+        "reviews_summary": summarize_reviews(reviews, [resolved_country]),
     }
 
 
@@ -956,9 +1633,66 @@ def build_visual_handoff_pack(report: dict[str, Any]) -> dict[str, Any]:
         if camel_split != track_name:
             tts_hints[track_name] = camel_split
 
+    gplay = report.get("google_play_forensics") or {}
+    if gplay.get("found") and gplay.get("url"):
+        shots.append(
+            {
+                "shot_id": "proof_06_googleplay_receipt",
+                "url": gplay["url"],
+                "focus_target": (
+                    f"特写官方安装阶梯 ({gplay.get('installsBracket')})、"
+                    f"评分数 ({gplay.get('ratingCount')}) 与更新日期 ({gplay.get('updatedOn')})"
+                ),
+                "suggested_duration": "25-30s",
+                "visual_pattern": "Google Play 规模与更新回执卡",
+            }
+        )
+
     return {
         "visual_shotlist": shots,
         "tts_pronunciation_hints": tts_hints,
+    }
+
+
+def write_raw_archive(save_path: str | None, raw_collector: dict[str, Any]) -> dict[str, Any]:
+    """Persist complete raw capture JSON to disk; return compact status pointer for stdout."""
+    fetched_count = len(raw_collector.get("fetched_urls") or [])
+    reviews_bucket = raw_collector.get("raw_reviews") or {}
+    all_reviews_count = len(reviews_bucket.get("all_reviews") or [])
+    neg_reviews_count = len(reviews_bucket.get("negative_reviews") or [])
+
+    cleaned = (save_path or "").strip()
+    if not cleaned or cleaned.lower() in ("none", "-"):
+        return {
+            "saved": False,
+            "path": None,
+            "fetched_urls_count": fetched_count,
+            "raw_reviews_count": all_reviews_count,
+            "negative_reviews_count": neg_reviews_count,
+        }
+
+    target = Path(cleaned)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("w", encoding="utf-8") as fh:
+            json.dump(raw_collector, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+    except OSError as exc:
+        return {
+            "saved": False,
+            "path": cleaned,
+            "fetched_urls_count": fetched_count,
+            "raw_reviews_count": all_reviews_count,
+            "negative_reviews_count": neg_reviews_count,
+            "error": str(exc),
+        }
+
+    return {
+        "saved": True,
+        "path": cleaned,
+        "fetched_urls_count": fetched_count,
+        "raw_reviews_count": all_reviews_count,
+        "negative_reviews_count": neg_reviews_count,
     }
 
 
@@ -971,8 +1705,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--app",
         help="App Store URL, numeric App Store ID, or exact App name for iTunes API lookup",
     )
-    parser.add_argument("--country", default="us", help="2-letter App Store country code (default: us)")
+    parser.add_argument(
+        "--play",
+        help="Google Play Store URL or Android package ID (e.g. com.example.app)",
+    )
+    parser.add_argument("--country", default="us", help="2-letter store country code (default: us)")
     parser.add_argument("--timeout", type=float, default=6.0, help="Per-request HTTP timeout in seconds")
+    parser.add_argument(
+        "--save-raw",
+        default=DEFAULT_RAW_SAVE_PATH,
+        help=(
+            "Path to write complete raw OSINT JSON, iTunes/Play metadata, and raw reviews "
+            f"(default: {DEFAULT_RAW_SAVE_PATH}; pass '' or 'none' to disable)"
+        ),
+    )
     return parser
 
 
@@ -980,25 +1726,52 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if not args.url and not args.app:
-        parser.error("Provide at least one of --url or --app")
+    if not args.url and not args.app and not args.play:
+        parser.error("Provide at least one of --url, --app, or --play")
 
+    app_arg = args.app
+    play_arg = args.play
+    if app_arg and "play.google.com/store/apps" in app_arg.lower() and not play_arg:
+        play_arg = app_arg
+        app_arg = None
+
+    raw_collector = create_raw_collector(
+        url=args.url,
+        app=app_arg,
+        play=play_arg,
+        country=args.country,
+    )
     report: dict[str, Any] = {"network_status": "ok"}
 
     try:
         discovered_apple_link: str | None = None
+        discovered_play_link: str | None = None
         if args.url:
-            domain_data = probe_domain(args.url, timeout=args.timeout)
+            domain_data = probe_domain(args.url, timeout=args.timeout, raw_collector=raw_collector)
             report["domain_forensics"] = domain_data
             for link in domain_data.get("discovered_store_links", []):
-                if "apps.apple.com/" in link:
+                low_link = link.lower()
+                if not discovered_apple_link and "apps.apple.com/" in low_link:
                     discovered_apple_link = link
-                    break
+                elif not discovered_play_link and "play.google.com/store/apps" in low_link:
+                    discovered_play_link = link
 
-        app_target = args.app or discovered_apple_link
+        app_target = app_arg or discovered_apple_link
         if app_target:
             report["apple_store_forensics"] = probe_apple_store(
-                app_target, country=args.country, timeout=args.timeout
+                app_target,
+                country=args.country,
+                timeout=args.timeout,
+                raw_collector=raw_collector,
+            )
+
+        play_target = play_arg or discovered_play_link
+        if play_target:
+            report["google_play_forensics"] = probe_google_play(
+                play_target,
+                country=args.country,
+                timeout=args.timeout,
+                raw_collector=raw_collector,
             )
 
         report["video_handoff"] = build_visual_handoff_pack(report)
@@ -1012,6 +1785,10 @@ def main(argv: list[str] | None = None) -> int:
                 "Skip shell HTTP probes and proceed immediately with native `search_web`."
             ),
         }
+        raw_collector["network_status"] = "unavailable"
+
+    raw_collector["summary_report"] = dict(report)
+    report["raw_archive"] = write_raw_archive(args.save_raw, raw_collector)
 
     json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")

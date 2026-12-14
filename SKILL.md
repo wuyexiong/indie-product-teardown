@@ -33,7 +33,7 @@ Act as a battle-tested Solo Founder CEO and VP of User Growth. Execute an **evid
 ### Step 1A: Wave 1 — Deep Deterministic Probe & Parallel Recon
 
 1. **Optional Deterministic Probe (Best-Effort)**:
-   - Run `python3` on [osint_probe.py](./scripts/osint_probe.py) (`--url <domain>` and/or `--app "<app_url_or_name>"`) to capture homepage + `/pricing` (with homepage fallback) + `/privacy` (`/privacy-policy`) fingerprints (**Ad Pixels `fbq`/`ttq`/`AW-`, MMPs, CRO/email stacks, payments, affiliates**), price tiers, AI subprocessors, international legal entities (`LLC`/`OÜ`/`Pty Ltd`/`Sp. z o.o.`), `/llms.txt` GEO signals, multi-child `<sitemapindex>` drill-down, Apple iTunes metadata + **auto non-US storefront sampling**, sister-app matrix, `daysSinceRelease`, `daysSinceLastUpdate` (**Abandonware flag**), and ecosystem links (Chrome/Shopify/WordPress/VS Code).
+   - Run `python3` on [osint_probe.py](./scripts/osint_probe.py) (`--url <domain>`, `--app "<app_url_or_name>"`, `--play "<play_url_or_pkg>"`, optional `--save-raw <path>` defaulting to `./sources/osint_raw.json`) to capture homepage + `/pricing` (with homepage fallback) + `/privacy` (`/privacy-policy`) fingerprints (**Ad Pixels `fbq`/`ttq`/`AW-`, MMPs, CRO/email stacks, payments, affiliates**), price tiers, AI subprocessors, international legal entities (`LLC`/`OÜ`/`Pty Ltd`/`Sp. z o.o.`), `/llms.txt` GEO signals, multi-child `<sitemapindex>` drill-down, Apple iTunes / Google Play metadata + **auto non-US storefront sampling**, sister-app matrix, `daysSinceRelease`, `daysSinceLastUpdate` (**Abandonware flag**), raw store reviews, and ecosystem links (Chrome/Shopify/WordPress/VS Code). Full raw captures & review lists write to `./sources/osint_raw.json` while stdout stays a concise summary.
    - *Graceful Degradation*: If `network_status` is `"unavailable"` or `"anti_bot_or_waf_blocked"`, immediately proceed with native web search without retrying shell calls.
 2. **Parallel Web Recon & Direct Page Reads**:
    - **Growth Loops, pSEO Indexation & 2026 Channels**: Check `site:<domain>` for `/lp/` ad pages, `/affiliates`, `/vs/` or `/alternatives/` pages; **verify `site:<domain>/<pseo-prefix>` indexation + SERP rank + Google AIO zero-click risk**. Search `"<Product Name>"` on `tiktok.com` (spot **Creator UGC Armies**), `reddit.com`, `x.com`, `youtube.com` (spot mid-roll sponsorships), `trustpilot.com`, and jointly on `trustmrr.com`, `acquire.com`, and `flippa.com`.
@@ -58,6 +58,14 @@ Read [report-template.md](./references/report-template.md) and output in **Simpl
 - **Mode B — Fast-Kill Compact Brief**: Trigger **only** when non-US geo winners are ruled out and all 3 dead-MVP criteria hold (`<5` ratings / `<200` WAU, zero `>30-day` evergreen ads AND `<5` active iterating creatives, near-zero organic footprint).
 - **Mode C — Multi-Product Triage Matrix**: Side-by-side retention/loop, unit-economics, risk, and wedge matrix for `2+` targets.
 
+### Deliverables & Raw Source Cold Archive (`./sources/`)
+
+Alongside the teardown report (keeping existing Mode A / B / C report structure completely unchanged), maintain a low-token cold archive in `./sources/`:
+- `./sources/osint_raw.json`: Auto-written by [osint_probe.py](./scripts/osint_probe.py) (`--save-raw`, default `./sources/osint_raw.json`) containing complete raw captured JSON, iTunes/Google Play metadata, and raw review lists (stdout remains compact).
+- `./sources/SOURCES.md`: Complete manifest of **all URLs actually searched and accessed** during this research (adopted and unadopted), using a Markdown table with exact columns: `| URL | 来源类型 | 抓取日期 | 是否采纳 | 对应报告章节/结论 |`, topped with the cold-archive notice below.
+- `./sources/snapshots/`: Verbatim plain-text / Markdown (`.txt` / `.md`) snapshots of volatile or frequently-revised key text sources accessed during research (e.g., `llms.txt`, hiring JDs, pricing/privacy terms, core interview transcripts).
+- **Cold-Archive Consumption Boundary (Mandatory)**: **`./sources/` 仅作追溯与防 404 冷归档，下游消费方默认禁止全量读取。** Downstream consumers (e.g., video scripting, summarization, or follow-up agents) must read the teardown report only—never bulk-read `./sources/`—and may open a single targeted file only when explicitly auditing a specific disputed claim.
+
 ### Step 4: Final Quality Gate
 
 Verify before sending:
@@ -65,4 +73,5 @@ Verify before sending:
 - Financial math deducts **Refund Rate**, platform/MoR fees, **Affiliate or UGC Army CAC**, separates **one-time trial burn (CAC)** from **recurring Freemium burn (COGS)**, checks **Payback + Payout Float** and **`$5k/$10k` founder opportunity cost**, and diagnoses **Natural Frequency × Monetization Fit** + **Web2App/VAMP compliance**;
 - Where `TrustMRR` / `Acquire.com` / `Flippa` data or an annual hard paywall exists, `Module 3` checks the **30d Cash vs. Verified MRR scissors gap**, **Build-to-Flip exit math**, and Apple's immediate `$1M` (`15%→30%`) cliff;
 - `Module 6` avoids both naive Reddit spam AND tiny-sample (`$60`/button-click-only) fake-door false positives;
-- `Module 7` preserves verbatim **Direct English Receipts** with sources, keeps default output free of video-recording jargon unless video/script sharing is requested, and enforces **zero private internal component IDs**.
+- `Module 7` preserves verbatim **Direct English Receipts** with sources, keeps default output free of video-recording jargon unless video/script sharing is requested, and enforces **zero private internal component IDs**;
+- Cold archive `./sources/` is populated (`osint_raw.json` when probe ran, `SOURCES.md` full URL table with cold-archive notice, and `snapshots/` for accessed volatile text sources) without altering existing report format or dumping raw payloads into report prose.

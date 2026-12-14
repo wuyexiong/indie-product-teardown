@@ -21,10 +21,13 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 from typing import Any
 from unittest.mock import patch
 
@@ -112,8 +115,23 @@ def check_skill_structure() -> None:
         if not resolved.exists():
             fail(f"Broken relative link in SKILL.md: {rel}")
 
+    # Verify cold-archive deliverables spec in SKILL.md
+    for required_token in (
+        "./sources/osint_raw.json",
+        "./sources/SOURCES.md",
+        "./sources/snapshots/",
+        "来源类型",
+        "抓取日期",
+        "是否采纳",
+        "对应报告章节/结论",
+        "下游消费方默认禁止全量读取",
+    ):
+        if required_token not in skill_text:
+            fail(f"SKILL.md missing required cold-archive specification token: {required_token}")
+
     ok(
-        f"Skill structure, MIT LICENSE, relative links, zero private jargon, and token budgets verified "
+        f"Skill structure, MIT LICENSE, relative links, cold-archive spec, zero private jargon, "
+        f"and token budgets verified "
         f"(SKILL.md={len(skill_lines)}L, playbook={len(playbook_path.read_text(encoding='utf-8').splitlines())}L, "
         f"template={len(template_path.read_text(encoding='utf-8').splitlines())}L)"
     )
@@ -377,9 +395,199 @@ def check_osint_probe_units() -> None:
     assert handoff["tts_pronunciation_hints"].get("deepgram") == "Deep gram"
     assert handoff["tts_pronunciation_hints"].get("LinkFlow") == "Link Flow"
 
+    # 7. Verify --save-raw default & custom path, raw HTTP/iTunes/Play metadata & raw negative reviews,
+    #    and concise stdout (never flooding stdout with raw review bodies or descriptions)
+    apple_secret_desc = "FULL_RAW_ITUNES_DESCRIPTION_ONLY_ON_DISK"
+    play_secret_desc = "FULL_RAW_PLAY_DESCRIPTION_ONLY_ON_DISK"
+    apple_bad_review = "Charged me $69.99 automatically without warning and support never replied."
+    play_bad_review = "Export crashes every time on Android 15 after the paid upgrade."
+    raw_test_mocks: dict[str, dict[str, Any]] = {
+        **mock_pages,
+        "https://demo.app": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://demo.app/",
+            "headers": {"x-vercel-id": "iad1::123"},
+            "text": (
+                "<html><head><title>Demo</title></head><body>"
+                "<a href='/pricing'>Pricing</a>"
+                "<a href='https://apps.apple.com/us/app/demo/id555555'>iOS</a>"
+                "<a href='https://play.google.com/store/apps/details?id=app.demo.android'>Android</a>"
+                "</body></html>"
+            ),
+        },
+        "https://itunes.apple.com/lookup?id=555555&country=us": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://itunes.apple.com/lookup?id=555555&country=us",
+            "text": json.dumps(
+                {
+                    "resultCount": 1,
+                    "results": [
+                        {
+                            "wrapperType": "software",
+                            "trackId": 555555,
+                            "artistId": 666666,
+                            "trackName": "DemoApp",
+                            "userRatingCount": 320,
+                            "averageUserRating": 4.2,
+                            "description": apple_secret_desc,
+                            "languageCodesISO2A": ["EN"],
+                            "trackViewUrl": "https://apps.apple.com/us/app/demo/id555555",
+                        }
+                    ],
+                }
+            ),
+        },
+        "https://itunes.apple.com/lookup?id=666666&entity=software,macSoftware&limit=15&country=us": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://itunes.apple.com/lookup?id=666666&entity=software,macSoftware&limit=15&country=us",
+            "text": json.dumps({"resultCount": 1, "results": [{"wrapperType": "software", "trackId": 555555}]}),
+        },
+        "https://itunes.apple.com/us/rss/customerreviews/id=555555/sortBy=mostRecent/json": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://itunes.apple.com/us/rss/customerreviews/id=555555/sortBy=mostRecent/json",
+            "text": json.dumps(
+                {
+                    "feed": {
+                        "entry": [
+                            {
+                                "id": {"label": "rev-1"},
+                                "im:rating": {"label": "1"},
+                                "title": {"label": "Hidden annual charge"},
+                                "content": {"label": apple_bad_review},
+                                "author": {"name": {"label": "alice"}},
+                                "im:version": {"label": "2.1.0"},
+                                "updated": {"label": "2026-12-01T10:00:00Z"},
+                                "im:voteSum": {"label": "3"},
+                                "im:voteCount": {"label": "4"},
+                            },
+                            {
+                                "id": {"label": "rev-2"},
+                                "im:rating": {"label": "5"},
+                                "title": {"label": "Great"},
+                                "content": {"label": "Works nicely."},
+                                "author": {"name": {"label": "bob"}},
+                                "im:version": {"label": "2.1.0"},
+                                "updated": {"label": "2026-12-02T10:00:00Z"},
+                            },
+                        ]
+                    }
+                }
+            ),
+        },
+        "https://play.google.com/store/apps/details?id=app.demo.android&hl=en&gl=us": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://play.google.com/store/apps/details?id=app.demo.android&hl=en&gl=us",
+            "headers": {"content-type": "text/html"},
+            "text": (
+                "<html><head>"
+                '<script type="application/ld+json">'
+                + json.dumps(
+                    {
+                        "@type": "SoftwareApplication",
+                        "name": "DemoApp Android",
+                        "applicationCategory": "PRODUCTIVITY",
+                        "operatingSystem": "ANDROID",
+                        "description": play_secret_desc,
+                        "author": {"@type": "Person", "name": "Nordic Craft"},
+                        "aggregateRating": {"ratingValue": "4.3", "ratingCount": "1420"},
+                        "offers": [{"price": "0", "priceCurrency": "USD"}],
+                    }
+                )
+                + "</script></head><body>"
+                "<div>100K+</div><div>Downloads</div>"
+                "<div>Updated on</div><div>Nov 18, 2026</div>"
+                "<script>AF_initDataCallback({key: 'ds:9', data:[[["
+                '"gp:review-001", ["charlie", null], 2, null, '
+                + json.dumps(play_bad_review)
+                + ', [1796000000, 0], 5, null, null, null, "2.1.0"'
+                "]]]});</script>"
+                "</body></html>"
+            ),
+        },
+    }
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        old_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        try:
+            buf = io.StringIO()
+            with (
+                patch.object(
+                    osint_probe,
+                    "fetch_url",
+                    side_effect=lambda u, timeout=6.0: raw_test_mocks.get(u, {"ok": False, "status": 404}),
+                ),
+                patch.object(sys, "stdout", buf),
+            ):
+                rc = osint_probe.main(["--url", "https://demo.app"])
+            assert rc == 0
+
+            # Default cold archive path ./sources/osint_raw.json must exist and hold full raw data
+            default_raw_file = Path(tmpdir) / "sources" / "osint_raw.json"
+            assert default_raw_file.is_file(), "Default --save-raw ./sources/osint_raw.json was not written"
+            raw_archive = json.loads(default_raw_file.read_text(encoding="utf-8"))
+            assert "下游消费方默认禁止全量读取" in raw_archive["archive_notice"]
+            assert len(raw_archive["fetched_urls"]) >= 10
+            assert "# Demo App" in raw_archive["raw_captures"]["domain"]["pages"]["llms_txt"]["raw_text"]
+            assert (
+                raw_archive["raw_captures"]["apple_itunes"]["lookup_or_search_raw"]["results"][0]["description"]
+                == apple_secret_desc
+            )
+            assert (
+                raw_archive["raw_captures"]["google_play"]["metadata_full"]["description"]
+                == play_secret_desc
+            )
+            assert len(raw_archive["raw_reviews"]["all_reviews"]) == 3
+            assert len(raw_archive["raw_reviews"]["negative_reviews"]) == 2
+            neg_texts = [r["content"] for r in raw_archive["raw_reviews"]["negative_reviews"]]
+            assert apple_bad_review in neg_texts
+            assert play_bad_review in neg_texts
+
+            # Terminal stdout must stay concise and NEVER dump full descriptions or review text
+            stdout_text = buf.getvalue()
+            stdout_json = json.loads(stdout_text)
+            assert stdout_json["raw_archive"]["saved"] is True
+            assert stdout_json["raw_archive"]["path"] == "./sources/osint_raw.json"
+            assert stdout_json["raw_archive"]["raw_reviews_count"] == 3
+            assert stdout_json["raw_archive"]["negative_reviews_count"] == 2
+            assert stdout_json["apple_store_forensics"]["reviews_summary"]["negative_1_to_3_star_count"] == 1
+            assert stdout_json["google_play_forensics"]["installsBracket"] == "100K+"
+            assert stdout_json["google_play_forensics"]["reviews_summary"]["negative_1_to_3_star_count"] == 1
+            assert apple_secret_desc not in stdout_text
+            assert play_secret_desc not in stdout_text
+            assert apple_bad_review not in stdout_text
+            assert play_bad_review not in stdout_text
+
+            # Custom --save-raw path test
+            custom_raw_file = Path(tmpdir) / "custom_dir" / "probe_dump.json"
+            buf2 = io.StringIO()
+            with (
+                patch.object(
+                    osint_probe,
+                    "fetch_url",
+                    side_effect=lambda u, timeout=6.0: raw_test_mocks.get(u, {"ok": False, "status": 404}),
+                ),
+                patch.object(sys, "stdout", buf2),
+            ):
+                rc2 = osint_probe.main(
+                    ["--play", "app.demo.android", "--save-raw", str(custom_raw_file)]
+                )
+            assert rc2 == 0 and custom_raw_file.is_file()
+            stdout2 = json.loads(buf2.getvalue())
+            assert stdout2["raw_archive"]["saved"] is True
+            assert stdout2["raw_archive"]["path"] == str(custom_raw_file)
+        finally:
+            os.chdir(old_cwd)
+
     ok(
         "scripts/osint_probe.py Ad Pixels/Web2App/CRO, homepage pricing fallback, intl entities, "
-        "multi-child sitemap drill-down, auto non-US storefront sampling, Abandonware, and WAF tests passed"
+        "multi-child sitemap drill-down, auto non-US storefront sampling, Abandonware, WAF, "
+        "Google Play, Apple RSS reviews, and --save-raw cold-archive tests passed"
     )
 
 

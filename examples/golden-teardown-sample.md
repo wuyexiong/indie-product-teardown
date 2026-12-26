@@ -15,19 +15,19 @@
 ## 1. 产品底牌、留存物理与幕后起底
 
 - **一句话定位、L3 情绪与自然使用频次**：帮重度依赖 YouTube 长教程与行业访谈的知识工作者，在 **15 秒内将 2 小时长视频转为带秒级跳转时间戳的交互式思维导图**；直击**“害怕漏看关键干货又不想熬夜啃英文长视频”的信息焦虑（`L3`）**。自然使用频次属**高频/周度周期工作流**（每周 3~10 个视频），与月/年订阅天然匹配。
-- **激活路径、Aha Moment 与沉没资产状态**：
-  - **激活路径**：典型 **Value-Before-Signup（免登录先给结果）**——粘贴链接 5 秒流式渲染可点击跳秒数的导图，在导出高清图或同步 Notion 时触达付费墙。
+- **真实漏斗走查、Aha Moment 与沉没资产状态**：
+  - **激活与退订漏斗实测**：典型 **Value-Before-Signup（免登录先给结果）**——首屏零注册粘贴链接 5 秒流式渲染可点击跳秒数的导图，在导出高清图或同步 Notion 时弹出默认勾选 `$96/年` 的付费墙；后台账单页虽有一键取消按钮，但**未配置续费前 7 天邮件提醒（Cancel/Renewal 摩擦点）**。
   - **杀手锏 vs 冗余功能**：杀手锏是“秒级时间戳交互导图 + Notion 归档”；站内多轮聊天框和公开导图广场属维护重、转化低的冗余功能。
   - **沉没资产状态（切换成本）**：**半有状态（仅绑定 Notion/Obsidian 自动同步的用户存在中等切换成本）**；对只看网页摘要的普通用户则完全是 **Stateless Utility（无状态工具，切换成本 `$0`）**，这是其普通用户月留存偏低的根因。
-- **幕后主体、矩阵与维护斜率**：`/privacy` 第 9 节披露主体为 `Northstar Indie Labs, LLC (Wyoming, USA)`；名下 3 款同架构微工具，主产品每 2~3 周迭代一次。
-- **多语言与区域套利现状**：已铺 `/es/` 与 `/pt/`，但**日语（`/ja/`）、德语（`/de/`）与韩语（`/ko/`）高客单知识市场尚处空白**。
+- **幕后主体、创始人/招聘底牌与历史 Pivot 轨迹**：`/privacy` 与 `/terms` 披露主体为 `Northstar Indie Labs, LLC (Wyoming, USA)`（Chrome 商店欧盟 DSA 交易者实名披露一致）；检索 `/careers` 与 LinkedIn/Wellfound 确认 **`0` 条招聘 JD、无外部融资**（真双人独立矩阵，Product Hunt Maker 履历显示此前做过 2 款同底座 PDF/播客微工具）。`RDAP` 实锤域名注册已 `19 个月`；**Wayback 时光机对比半年前 `/pricing` 揭示关键存活 Pivot**：早期曾卖 `$6/月` 不限无字幕转写差点被 API 账单击穿，8 个月前果断砍掉免费云端 ASR 并提价至 `$12/月` 才彻底跑正毛利（创始人在 Indie Hackers 播客访谈亦亲口印证）。
+- **多语言与区域套利现状**：`hreflang` 显示已铺 `/es/` 与 `/pt/`，但**日语（`/ja/`）、德语（`/de/`）与韩语（`/ko/`）高客单知识市场尚处空白**。
 
 ---
 
 ## 2. 技术复刻难度与成本结构
 
 - **技术栈与底层 API 破译**（基于 `osint_probe.py` 探测首页、`/pricing`、`/privacy` 与响应头）：
-  - **前端、托管与留存栈**：Next.js 部署于 `Vercel`；分析、客服与留存采用 `PostHog` + `Crisp` + `Loops.so`；未检测到 Meta/TikTok 广告像素（与广告库零投放交叉印证）；根目录部署了 `/llms.txt`。
+  - **前端、托管与留存栈**：Next.js 部署于 `Vercel`；`CSP` 响应头与 DNS `TXT` 记录双重实锤分析、客服与邮件留存采用 `PostHog` + `Crisp` + `Loops.so`；`crt.sh` 子域扫描仅见 `app.` 与 `affiliates.` 子域（无隐藏买量问卷子域），未检测到 Meta/TikTok 广告像素（与广告库零投放交叉印证）；根目录部署了 `/llms.txt`。
   - **核心数据处理商（Subprocessors 实锤）**：`/privacy` 明确列出 `Supabase`、`Deepgram`（无字幕视频 ASR）、`OpenAI`（结构化导图生成）、`LemonSqueezy`。
 - **算力边际成本、两类免费层架构与防薅硬卡点**：
   - **省钱架构**：85% 视频通过插件端本地读取免费 CC 字幕（`$0`），仅 15% 无字幕视频调用 `Deepgram Nova-2`（`$0.0043/分`），导图生成走轻量模型（`$0.0027/次`）；付费客月均处理 60 个视频的 API 成本仅 **`$1.13 / 月`**。
@@ -63,6 +63,8 @@
 - **核心获客引擎（可持续复利 Loop，非脉冲 Spike）与真实收录/AIO 验真**：**“经核验的 pSEO + Chrome 商店搜索 + GEO 拦截页 + 30% 网红分佣 + 外发水印病毒回路”**驱动（无 Meta/TikTok 广告像素，两大广告库在投及近 14 天活跃素材均为 `0`，排除高速买量盘）。
   - **pSEO 真实收录与 AIO 零点击验真**：`sitemap.xml` 多子索引汇总 `1,840` 条结构化页；实测 `site:<target-domain>/youtube-summary` 返回约 **`1,420` 条真实收录（`77%`）**，抽查 2 个长尾意图词均排 Google 第 2~6 位，且这类“交互式工具执行词”目前尚未被 Google AI Overviews 直接抢答截流。
   - **GEO 与硬性外发病毒回路**：配置了 `/llms.txt` 与 15 篇 `/alternatives/eightify-alternative` 拦截页；免费导出的高清导图强制带品牌域名水印，属**真外发病毒回路（Structural K-Factor）**。
+- **代表性爆款内容与分销素材本体拆解**：
+  - **高转化 YouTube 分销植入样本（前 3 秒钩子 + 承接桥）**：合作效率博主不讲 AI 概念，前 3 秒直接切分屏画面——左边是 *“2 小时斯坦福全英公开课进度条”*，右边 3 秒展开可点击跳秒数的导图树（口播钩子：*"Stop taking linear notes on 2-hour lectures—click any branch to jump straight to that exact second"*），简介置顶 `?via=` 专属免登录试用页，点击即体验。
 - **创始人—渠道匹配度（Founder-Channel Fit）前置门槛**：**高度适配技术型一人公司**——无需露脸拍 TikTok，无需 `$5k+` 买量垫资与素人矩阵运维；核心前置门槛是**高信息密度程序化模板工程力 + 英文冷邮件建联效率/测评 YouTuber 挂 30% 分佣的执行力**。
 - **爆款心理解码与 15 分钟人工验真指南**：
   - **借熟壳 × 破预期 + 社交货币**：合作博主借“2 小时全英公开课救命”熟壳，3 秒亮出可点跳秒数的导图；转发导图者在立**“10 分钟啃完硬核英文原版课”的极客学霸人设**。
@@ -81,10 +83,11 @@
 | **核心获客引擎** | pSEO + 插件词 + 30% 网红分佣 | YouTuber 商单 + ASO | 多语言 AI 工具词矩阵 | 2023 红利存量遗留 |
 | **团队阶段/断更状态** | 1~2 人矩阵 / 活跃迭代中 | 小型商业团队 / 成熟期 | 规模化矩阵团队 / 成熟期 | `22,000 WAU` 但**断更 240 天（抄底信号）** |
 
-- **噪声过滤后的真实“差评挖矿”**（已剔除约 45% 抱怨“为什么不是完全免费”的白嫖噪音，仅保留高付费信号原话）：
+- **双向去噪原话挖矿 & 反证核查**（经 `--inspect-archive --section reviews` 剔除约 45% 抱怨“为什么不是完全免费”的白嫖噪音后，保留双向高信号原话）：
   1. **高 WTP 核心痛点缺口（已核验跨境选品/硬件评测/投研人群 TAM 充足，可撑 `$10k/月` 目标）**：*"Great for one lecture, useless when I'm comparing 6 camera review videos—I still have to build my own spreadsheet manually."*（看单个讲座好用，但对比 6 个相机评测视频时毫无用处，我还是得手工建表格。）
   2. **计费信任摩擦 + 长视频断层痛点**：*"Charged $96 for a full year without a renewal reminder email, and any podcast over 90 minutes completely drops the second half!"*（没有任何续费提醒邮件就直接扣了全年 96 美金，而且超过 90 分钟的播客后半段细节全丢！）
-  3. **失败照扣配额体验摩擦**：*"Video transcript failed to load, yet it still ate 1 of my 3 free credits."*
+  3. **正向付费与竞品迁移诱因（5 星 WTP 实锤）**：*"Switched from Eightify and paid $96 on day one—clicking a mind-map node to jump to the exact timestamp + auto-syncing to Notion saves me 4 hours every week."*（第一天就从 Eightify 切过来付了 96 美金，点击导图节点直跳对应秒数并自动同步 Notion 每周帮我省下 4 小时。）
+  4. **反证核查结论**：定向检索 `scam / refund / broken` 与 Hacker News 讨论，确认无跑路或虚假功能欺诈，最大真实威胁来自 **YouTube 原生免费单视频摘要全量铺开** 及 **年付无提醒续费引发的局部退款争议**。
 
 ---
 
@@ -103,19 +106,24 @@
 
 ---
 
-## 7. 核心定性与一手实证溯源（默认投委会收尾 · 视频需求时按需展开）
+## 7. 核心定性、反差弹药与一手实证素材包（默认投委会+下游素材自包含收尾 · 视频需求时按需展开）
 
 - **5 秒核心定性金句（Executive 1-liner / Friend Pitch）**：“做 AI 独立开发，决定生死的不是模型多强，而是你有没有把一次性试用损耗锁死在 CAC 里，同时把无状态工具做成有状态工作流。”
-- **必查 4 项公开实锤溯源清单**：
+- **核心反差数据对撞 & 关键演进时间线（Contrast Pairs & Milestone Timeline）**：
+  - **反差对撞 #1**：`广告库 0 条付费买量` vs `18,400 插件周活 + 月稳收 $4k~$8k`
+  - **反差对撞 #2**：`35:1 免费白嫖用户比` vs `单付费客均摊试用损耗仅 $0.06/月（净贡献率 63.0%）`
+  - **关键演进时间线**：`19 个月前` 注册域名首发 `$6/月` 泛摘要 → `8 个月前` 因无字幕转写账单暴增果断砍免费云端 ASR 并提价至 `$12/月`（Wayback 实锤） → `6 个月前` 铺开 `1,840` 页 pSEO 与 30% YouTuber 分佣（周活 `11.2k`） → `当前` 涨至 `18.4k WAU`，面临 YouTube 原生摘要挤压。
+- **必查 5 项公开实锤与官方视觉素材索引（Public Proof & Visual Asset Links）**：
   1. `https://<target-domain>/sitemap.xml` 及 Google `site:<target-domain>/youtube-summary` — 核验 `1,840` 条结构化页、`77%` 收录率与前 6 名无 AIO 吞噬实况；
-  2. `https://<target-domain>/privacy` — 核验法定主体 `Northstar Indie Labs, LLC` 与 `Deepgram` / `OpenAI` / `LemonSqueezy` 列表；
-  3. `https://<target-domain>/pricing` — 核验终身 3 次免费限额（禁用云端 ASR）与页脚 `30% Affiliate` 入口；
-  4. Chrome Web Store 1~3 星去噪评论区 — 核验跨视频对比缺口与无提醒年付续费投诉。
-- **关键一手英文原证摘录（Direct English Receipts · 保留原文防意译失真）**：
-  1. `[Chrome Web Store · 2-Star Review]` *"Great for one lecture, useless when I'm comparing 6 camera review videos—I still have to build my own spreadsheet manually."*
-  2. `[Chrome Web Store · 1-Star Review]` *"Charged $96 for a full year without a renewal reminder email, and any podcast over 90 minutes completely drops the second half!"*
-  3. `[Pricing Page · Free Tier Fine Print]` *"3 lifetime video summaries included (videos with captions only; cloud transcription requires Pro)."*
-  4. `[Privacy Policy · Section 9]` *"Operated by Northstar Indie Labs, LLC (Wyoming, USA). Subprocessors: Supabase, Deepgram, OpenAI, Lemon Squeezy."*
+  2. `https://<target-domain>/privacy` & `/terms` — 核验法定主体 `Northstar Indie Labs, LLC`、`Deepgram` / `OpenAI` / `LemonSqueezy` 列表及年付自动续费条款；
+  3. `https://web.archive.org/web/*/<target-domain>/pricing` & `/affiliates` — 核验 `$6 → $12` 提价锁免费 ASR 的存活 Pivot 与 `30% recurring commission` 分佣规则；
+  4. Chrome Web Store 评论区与欧盟交易者披露卡 — 核验 `18,400 WAU`、跨视频对比痛点与 Eightify 迁移好评；
+  5. **官方视觉与演示素材索引**：官网高清社交卡片（`https://<target-domain>/og-image.png`）、首屏 45 秒交互演示视频（`https://www.loom.com/embed/<demo-id>`）及 Chrome 商店官方高清导图跳秒截图。
+- **关键一手英文原证摘录（Direct English Receipts · 双向原证防意译失真）**：
+  1. `[Chrome Web Store · 2-Star Gap Receipt]` *"Great for one lecture, useless when I'm comparing 6 camera review videos—I still have to build my own spreadsheet manually."*
+  2. `[Chrome Web Store · 5-Star WTP Receipt]` *"Switched from Eightify and paid $96 on day one—clicking a mind-map node to jump to the exact timestamp + auto-syncing to Notion saves me 4 hours every week."*
+  3. `[Chrome Web Store · 1-Star Billing Friction]` *"Charged $96 for a full year without a renewal reminder email, and any podcast over 90 minutes completely drops the second half!"*
+  4. `[Pricing & Terms Fine Print / Founder IH Interview]` *"3 lifetime video summaries included (videos with captions only; cloud transcription requires Pro)."* / *"Cutting free Whisper/Deepgram transcription and doubling price to $12/mo saved us from going broke in month 9."*
 
 ---
 

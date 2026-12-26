@@ -120,6 +120,8 @@ def check_skill_structure() -> None:
         "./sources/osint_raw.json",
         "./sources/SOURCES.md",
         "./sources/snapshots/",
+        "./sources/MEDIA_MANIFEST.md",
+        "--inspect-archive",
         "来源类型",
         "抓取日期",
         "是否采纳",
@@ -581,13 +583,387 @@ def check_osint_probe_units() -> None:
             stdout2 = json.loads(buf2.getvalue())
             assert stdout2["raw_archive"]["saved"] is True
             assert stdout2["raw_archive"]["path"] == str(custom_raw_file)
+
+            # 8. Verify multi-target anti-overwrite backup + --inspect-archive denoised review slicer
+            rival_mocks: dict[str, dict[str, Any]] = {
+                "https://rival.eu": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/",
+                    "headers": {
+                        "content-security-policy": "default-src 'self'; connect-src https://us.i.posthog.com https://api.stripe.com;"
+                    },
+                    "text": (
+                        "<html><head><title>Rival</title>"
+                        "<link rel='alternate' hreflang='de' href='https://rival.eu/de' />"
+                        "<meta property='og:image' content='https://rival.eu/og.png' />"
+                        "</head><body><div id='root'></div><script src='/app.js'></script>"
+                        "<a href='/pricing'>Pricing</a><a href='/terms'>Terms</a>"
+                        "<a href='/affiliates'>Affiliates</a><a href='/changelog'>Changelog</a>"
+                        "<iframe src='https://www.loom.com/embed/abcdef0123456789abcdef'></iframe>"
+                        "</body></html>"
+                    ),
+                },
+                "https://rival.eu/pricing": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/pricing",
+                    "headers": {},
+                    "text": "<html><body>Starter €19/mo or £15/mo, 7-day free trial.</body></html>",
+                },
+                "https://rival.eu/terms": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/terms",
+                    "headers": {},
+                    "text": (
+                        "<html><body>Operated by Alpine Growth GmbH. Subscriptions automatically renew "
+                        "unless you cancel at least 24 hours before renewal. All sales are final and non-refundable. "
+                        "These Terms are governed by the laws of the State of Delaware.</body></html>"
+                    ),
+                },
+                "https://rival.eu/affiliates": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/affiliates",
+                    "headers": {},
+                    "text": "<html><body>Join our partner program and earn 35% recurring commission with a 60-day cookie!</body></html>",
+                },
+                "https://rival.eu/changelog": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/changelog",
+                    "headers": {},
+                    "text": "<html><body><h2>2025-02-10</h2><p>Initial launch.</p></body></html>",
+                },
+                "https://rival.eu/.well-known/apple-app-site-association": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/.well-known/apple-app-site-association",
+                    "headers": {},
+                    "text": json.dumps({"applinks": {"details": [{"appID": "TEAM123.eu.rival.ios"}]}}),
+                },
+                "https://rival.eu/.well-known/assetlinks.json": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/.well-known/assetlinks.json",
+                    "headers": {},
+                    "text": json.dumps([{"target": {"package_name": "eu.rival.android"}}]),
+                },
+                "https://rival.eu/app-ads.txt": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rival.eu/app-ads.txt",
+                    "headers": {},
+                    "text": "google.com, pub-123456789, DIRECT, f08c47fec0942fa0\napplovin.com, 999, RESELLER, abc\n",
+                },
+                "https://rdap.org/domain/rival.eu": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://rdap.org/domain/rival.eu",
+                    "headers": {},
+                    "text": json.dumps({"events": [{"eventAction": "registration", "eventDate": "2024-05-01T00:00:00Z"}]}),
+                },
+                "https://dns.google/resolve?name=rival.eu&type=TXT": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://dns.google/resolve?name=rival.eu&type=TXT",
+                    "headers": {},
+                    "text": json.dumps(
+                        {
+                            "Answer": [
+                                {"data": '"v=spf1 include:loops.so ~all"'},
+                                {"data": '"facebook-domain-verification=xyz123"'},
+                            ]
+                        }
+                    ),
+                },
+                "https://crt.sh/?q=%25.rival.eu&output=json": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://crt.sh/?q=%25.rival.eu&output=json",
+                    "headers": {},
+                    "text": json.dumps(
+                        [
+                            {"name_value": "quiz.rival.eu\npay.rival.eu"},
+                            {"name_value": "cdn.rival.eu"},
+                        ]
+                    ),
+                },
+                "https://web.archive.org/cdx/search/cdx?url=rival.eu&output=json&fl=timestamp,statuscode&filter=statuscode:200&collapse=timestamp:6&limit=24": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://web.archive.org/cdx",
+                    "headers": {},
+                    "text": json.dumps([["timestamp", "statuscode"], ["20240601120000", "200"], ["20261101120000", "200"]]),
+                },
+                "https://itunes.apple.com/lookup?id=888999&country=us": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://itunes.apple.com/lookup?id=888999&country=us",
+                    "text": json.dumps(
+                        {
+                            "resultCount": 1,
+                            "results": [
+                                {
+                                    "wrapperType": "software",
+                                    "trackId": 888999,
+                                    "trackName": "RivalApp",
+                                    "userRatingCount": 25,
+                                    "averageUserRating": 4.5,
+                                    "artworkUrl512": "https://is1-ssl.mzstatic.com/icon512.png",
+                                    "screenshotUrls": ["https://is1-ssl.mzstatic.com/shot1.png"],
+                                    "languageCodesISO2A": ["EN", "JA"],
+                                    "trackViewUrl": "https://apps.apple.com/us/app/rival/id888999",
+                                }
+                            ],
+                        }
+                    ),
+                },
+                "https://itunes.apple.com/lookup?id=888999&country=jp": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://itunes.apple.com/lookup?id=888999&country=jp",
+                    "text": json.dumps(
+                        {
+                            "resultCount": 1,
+                            "results": [{"wrapperType": "software", "trackId": 888999, "userRatingCount": 2400, "averageUserRating": 4.8}],
+                        }
+                    ),
+                },
+                "https://apps.apple.com/us/app/rival/id888999": {
+                    "ok": True,
+                    "status": 200,
+                    "final_url": "https://apps.apple.com/us/app/rival/id888999",
+                    "headers": {},
+                    "text": (
+                        "<html><body><h3>In-App Purchases</h3>"
+                        "<li class='list-with-numbers__item'>"
+                        "<span class='list-with-numbers__item__title'><span>Weekly Pro</span></span>"
+                        "<span class='list-with-numbers__item__price'>$6.99</span></li>"
+                        "<li class='list-with-numbers__item'>"
+                        "<span class='list-with-numbers__item__title'><span>Annual Pro</span></span>"
+                        "<span class='list-with-numbers__item__price'>$59.99</span></li>"
+                        "</body></html>"
+                    ),
+                },
+                "https://itunes.apple.com/us/rss/customerreviews/id=888999/sortBy=mostRecent/json": {
+                    "ok": True,
+                    "status": 200,
+                    "text": json.dumps(
+                        {
+                            "feed": {
+                                "entry": [
+                                    {
+                                        "id": {"label": "r-noise"},
+                                        "im:rating": {"label": "1"},
+                                        "title": {"label": "Greedy"},
+                                        "content": {"label": "Why isn't this free? Everything should be 100% free!"},
+                                    },
+                                    {
+                                        "id": {"label": "r-wtp"},
+                                        "im:rating": {"label": "5"},
+                                        "title": {"label": "Replaced old tool"},
+                                        "content": {
+                                            "label": "Switched from Eightify last month—worth every penny and saves me 4 hours every week."
+                                        },
+                                    },
+                                ]
+                            }
+                        }
+                    ),
+                },
+                "https://itunes.apple.com/us/rss/customerreviews/id=888999/sortBy=mostHelpful/json": {
+                    "ok": True,
+                    "status": 200,
+                    "text": json.dumps(
+                        {
+                            "feed": {
+                                "entry": [
+                                    {
+                                        "id": {"label": "r-bill"},
+                                        "im:rating": {"label": "1"},
+                                        "title": {"label": "Charged without warning"},
+                                        "content": {"label": "Auto-renewed $59.99 without notice and refused refund."},
+                                        "im:voteSum": {"label": "19"},
+                                    }
+                                ]
+                            }
+                        }
+                    ),
+                },
+            }
+
+            buf3 = io.StringIO()
+            with (
+                patch.object(
+                    osint_probe,
+                    "fetch_url",
+                    side_effect=lambda u, timeout=6.0: rival_mocks.get(u, {"ok": False, "status": 404}),
+                ),
+                patch.object(sys, "stdout", buf3),
+            ):
+                rc3 = osint_probe.main(["--url", "https://rival.eu", "--app", "888999"])
+            assert rc3 == 0
+            out3 = json.loads(buf3.getvalue())
+
+            # Previous target (demo.app) archive must have been auto-backed up!
+            backed_up = Path(tmpdir) / "sources" / "osint_raw_demo_app.json"
+            assert backed_up.is_file(), "Multi-target anti-overwrite failed to backup previous target archive"
+            assert out3["raw_archive"].get("preserved_previous_archive") is not None
+
+            dom3 = out3["domain_forensics"]
+            assert dom3["csr_or_spa_shell_suspected"] is True
+            assert "de" in dom3["hreflang_locales"]
+            assert "posthog" in dom3["fingerprints"].get("analytics_and_support", [])
+            assert "stripe_js" in dom3["fingerprints"].get("payments_and_mor", [])
+            assert "EUR" in dom3["pricing_forensics"]["currencies_detected"]
+            assert "GBP" in dom3["pricing_forensics"]["currencies_detected"]
+            assert "Alpine Growth GmbH" in dom3["privacy_forensics"]["candidate_legal_entities"]
+            assert dom3["terms_and_refund_forensics"]["no_refund_clause_detected"] is True
+            assert dom3["terms_and_refund_forensics"]["auto_renewal_clause_detected"] is True
+            assert dom3["terms_and_refund_forensics"]["governing_law"] == "the State of Delaware"
+            assert len(dom3["terms_and_refund_forensics"]["verbatim_clauses"]) >= 2
+            assert "35% recurring commission" in dom3["affiliate_forensics"]["commission_mentions"]
+            assert dom3["affiliate_forensics"]["cookie_window"] == "60-day"
+            assert dom3["changelog_forensics"]["web_abandonware_suspected"] is True
+            assert "TEAM123.eu.rival.ios" in dom3["mobile_and_ad_bridges"]["ios_associated_app_ids"]
+            assert dom3["mobile_and_ad_bridges"]["app_ads_txt"]["present"] is True
+            assert "quiz.rival.eu" in dom3["external_domain_intel"]["high_signal_funnel_subdomains"]
+            assert "loops_email" in dom3["external_domain_intel"]["dns_txt_signals"]
+            assert dom3["external_domain_intel"]["domain_age_days"] > 300
+            assert "web.archive.org" in dom3["external_domain_intel"]["wayback_history"]["pricing_history_compare_url"]
+            assert dom3["media_assets"]["og_image"] == "https://rival.eu/og.png"
+            assert len(dom3["media_assets"]["demo_video_urls"]) == 1
+
+            ap3 = out3["apple_store_forensics"]
+            assert ap3["in_app_purchases_count"] == 2
+            assert ap3["primary_app"]["in_app_purchases"][0]["price"] == "$6.99"
+            assert ap3["non_us_hidden_winner_detected"] is True  # 25 US vs 2400 JP!
+            assert ap3["primary_app"]["media_assets"]["icon_url"].endswith("icon512.png")
+
+            # Inspect archive zero-network slicer test
+            buf4 = io.StringIO()
+            with patch.object(sys, "stdout", buf4):
+                rc4 = osint_probe.main(["--inspect-archive", "./sources/osint_raw.json", "--section", "all"])
+            assert rc4 == 0
+            sliced = json.loads(buf4.getvalue())
+            rev_dig = sliced["reviews_digest"]
+            assert rev_dig["freeloader_noise_discarded"] == 1
+            assert len(rev_dig["top_billing_and_refund_complaints"]) == 1
+            assert len(rev_dig["top_positive_switching_and_wtp_quotes"]) == 1
+            assert "Switched from Eightify" in rev_dig["top_positive_switching_and_wtp_quotes"][0]["content"]
+            assert len(sliced["legal_and_billing_receipts"]["apple_in_app_purchases"]) == 2
+            assert "apple_app_store" in sliced["media_assets"]
         finally:
             os.chdir(old_cwd)
 
+    # 9. Verify ecosystem probes: WordPress.org API, npm, GitHub API, Chrome Web Store, and Shopify
+    eco_mocks: dict[str, dict[str, Any]] = {
+        "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=taxsnap&request[fields][active_installs]=1&request[fields][ratings]=1&request[fields][banners]=1&request[fields][icons]=1&request[fields][sections]=0": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://api.wordpress.org/plugins/info/1.2/",
+            "text": json.dumps(
+                {
+                    "name": "TaxSnap Invoices",
+                    "slug": "taxsnap",
+                    "version": "1.4.2",
+                    "author": "<a href='https://taxsnap.io'>TaxSnap</a>",
+                    "active_installs": 12000,
+                    "rating": 84,
+                    "num_ratings": 95,
+                    "last_updated": "2025-01-15 10:00am GMT",
+                    "icons": {"2x": "https://ps.w.org/taxsnap/icon-256x256.png"},
+                }
+            ),
+        },
+        "https://registry.npmjs.org/create-indie-app": {
+            "ok": True,
+            "status": 200,
+            "text": json.dumps(
+                {
+                    "dist-tags": {"latest": "2.0.1"},
+                    "time": {"created": "2024-01-01T00:00:00Z", "2.0.1": "2025-01-01T00:00:00Z"},
+                    "license": "MIT",
+                }
+            ),
+        },
+        "https://api.npmjs.org/downloads/point/last-month/create-indie-app": {
+            "ok": True,
+            "status": 200,
+            "text": json.dumps({"downloads": 42000}),
+        },
+        "https://api.github.com/repos/acme/indie-cli": {
+            "ok": True,
+            "status": 200,
+            "text": json.dumps(
+                {
+                    "stargazers_count": 1800,
+                    "forks_count": 110,
+                    "open_issues_count": 34,
+                    "language": "TypeScript",
+                    "pushed_at": "2025-01-10T00:00:00Z",
+                    "archived": False,
+                    "owner": {"type": "User"},
+                    "license": {"spdx_id": "MIT"},
+                }
+            ),
+        },
+        "https://chromewebstore.google.com/detail/tubemap/abcdefghijklmnopabcdefghijklmnop?hl=en": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://chromewebstore.google.com/detail/tubemap/abcdefghijklmnopabcdefghijklmnop?hl=en",
+            "text": (
+                "<html><head><title>TubeMap AI - Chrome Web Store</title></head><body>"
+                "<div>18,400 users</div><div>4.7 (312 ratings)</div>"
+                "<div>Updated</div><div>Jan 10, 2025</div>"
+                "<div>This developer has identified itself as a trader per EU regulations.</div>"
+                "</body></html>"
+            ),
+        },
+        "https://apps.shopify.com/upsell-hero": {
+            "ok": True,
+            "status": 200,
+            "final_url": "https://apps.shopify.com/upsell-hero",
+            "text": (
+                "<html><head><script type='application/ld+json'>"
+                + json.dumps(
+                    {
+                        "@type": "SoftwareApplication",
+                        "name": "Upsell Hero",
+                        "aggregateRating": {"ratingValue": "4.9", "ratingCount": "640"},
+                    }
+                )
+                + "</script></head><body>Plans from $19.99/mo with 14-day free trial.</body></html>"
+            ),
+        },
+    }
+    with patch.object(
+        osint_probe,
+        "fetch_url",
+        side_effect=lambda u, timeout=6.0: eco_mocks.get(u, {"ok": False, "status": 404}),
+    ):
+        wp_res = osint_probe.probe_wordpress_plugin("https://wordpress.org/plugins/taxsnap/")
+        assert wp_res["found"] is True and wp_res["active_installs"] == 12000
+        assert wp_res["abandonwareOpportunity"] is True
+        npm_res = osint_probe.probe_npm_package("create-indie-app")
+        assert npm_res["found"] is True and npm_res["downloads_last_30d"] == 42000
+        assert npm_res["abandonwareOpportunity"] is True
+        gh_res = osint_probe.probe_github_repo("acme/indie-cli")
+        assert gh_res["found"] is True and gh_res["stars"] == 1800 and gh_res["abandonwareOpportunity"] is True
+        ch_res = osint_probe.probe_chrome_extension(
+            "https://chromewebstore.google.com/detail/tubemap/abcdefghijklmnopabcdefghijklmnop"
+        )
+        assert ch_res["found"] is True and ch_res["weekly_active_users"] == 18400
+        assert ch_res["eu_trader_disclosure_present"] is True and ch_res["abandonwareOpportunity"] is True
+        sh_res = osint_probe.probe_shopify_app("upsell-hero")
+        assert sh_res["found"] is True and sh_res["ratingCount"] == 640
+
     ok(
-        "scripts/osint_probe.py Ad Pixels/Web2App/CRO, homepage pricing fallback, intl entities, "
-        "multi-child sitemap drill-down, auto non-US storefront sampling, Abandonware, WAF, "
-        "Google Play, Apple RSS reviews, and --save-raw cold-archive tests passed"
+        "scripts/osint_probe.py deep domain (/terms, /affiliates, /changelog, CSP, hreflang, SPA, "
+        "crt.sh/DNS/RDAP/Wayback), Apple HTML IAP + multi-sort reviews + broad geo, 5 ecosystems, "
+        "media assets, anti-overwrite, and --inspect-archive slicer tests passed"
     )
 
 
@@ -663,11 +1039,15 @@ def lint_report(report_path: Path, mode: str) -> None:
         if "|" not in text or "Day 1" not in text or "Day 7" not in text:
             fail(f"{report_path.name} (Mode C) must include comparison table and Day 1 ~ Day 7 checklist")
 
-    # Universal Executive Clarity, Verifiable Receipts & On-Demand Video Storyboard Checks
+    # Universal Executive Clarity, Contrast/Timeline Assets, Verifiable Receipts & On-Demand Video Checks
     if "Friend Pitch" not in text and "定性金句" not in text and "社交僚机" not in text:
         fail(f"{report_path.name} missing 5s Executive 1-liner / Friend Pitch")
+    if "Contrast Pairs" not in text and "反差对撞" not in text and "反差数据" not in text:
+        fail(f"{report_path.name} missing Contrast Pairs asset summary in executive handoff")
+    if "Timeline" not in text and "时间线" not in text and "时间节点" not in text:
+        fail(f"{report_path.name} missing Milestone Timeline in executive handoff")
     if "实锤" not in text and "溯源清单" not in text and "visual_shotlist" not in text:
-        fail(f"{report_path.name} missing 4-item public proof manifest")
+        fail(f"{report_path.name} missing public proof & visual asset manifest")
     if "Direct English Receipts" not in text and "一手英文原证" not in text and "一手英文实证" not in text:
         fail(f"{report_path.name} missing verbatim Direct English Receipts section")
     if re.search(r"接下来(我们)?看第[一二三四五六1-6]部分", text):

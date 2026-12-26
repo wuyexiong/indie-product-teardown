@@ -9,7 +9,7 @@
 **独立开发跟进结论：坚决避坑，切勿像素级照搬该目标！（评级：D · 未验证早期试验品）**
 
 经两阶段取证核查，目标产品（脱敏代号 `SnapMeal Macro AI`）并非闷声发财的隐形冠军，而是尚未跑通获客与留存的早期练手 MVP，客观铁证如下：
-1. **全语种区商店极度冷清（已排除区域套利）**：`osint_probe.py` 调用 Apple iTunes Lookup API 实锤其上线已 `74 天`，仅支持英文（`EN`）单一语种，美区及英/澳/加区累计评分合计仅 **`3` 条**，真实累计下载 `< 100 次`，当期 `MRR < $100`。
+1. **全语种区商店极度冷清（已排除区域套利与隐藏漏斗）**：`osint_probe.py` 探测 Apple iTunes API、App Store 网页端官方内购表（`In-App Purchases: $39.99 Annual / $6.99 Monthly`）及 `crt.sh` 子域实锤：域名注册仅 `81 天`、上线 `74 天`，无任何隐藏 `quiz./funnel.` Web2App 子域，仅支持英文（`EN`）单一语种，美区及英/澳/加区累计评分合计仅 **`3` 条**（PH Maker 主页显示系作者首个练手项目），真实累计下载 `< 100 次`，当期 `MRR < $100`。
 2. **买量端既无常青素材也无高频迭代矩阵（CPA 算不过账）**：官网未埋 `fbq`/`ttq` 广告像素，检索 Meta Ad Library 与 Google 广告透明中心，其主域名与开发者实名名下**连续在投超 30 天常青素材为 `0`，且当前活跃迭代素材数为 `0`（`< 5` 门禁）**——仅上线首周跑过 2 条持续 3 天即关停的测试广告。
 3. **社媒与 TikTok 零矩阵声量**：全网检索 `reddit.com`、`tiktok.com`、`x.com` 既无真实用户讨论，也无素人短视频矩阵（Creator UGC Army）铺量痕迹，仅见开发者首发当天 2 条自荐帖（属零复利的一次性微弱脉冲）。
 
@@ -47,18 +47,23 @@
 
 ---
 
-## 4. 核心定性与一手实证溯源（默认投委会收尾 · 视频需求时按需展开）
+## 4. 核心定性、反差弹药与一手实证素材包（默认投委会收尾 · 视频需求时按需展开）
 
 - **5 秒核心定性金句（Executive 1-liner / Friend Pitch）**：“做独立开发最惨的不是被大厂抄袭，而是你熬夜像素级抄了一个扣完退款连广告费都包不住的死胎玩具。”
-- **必查 4 项公开实锤溯源清单**：
-  1. `https://itunes.apple.com/lookup?id=<AppID>&country=us` — 核验 `userRatingCount: 3`、`daysSinceRelease: 74` 与仅 `EN` 单语种；
-  2. `https://www.facebook.com/ads/library` — 核验常青素材与活跃迭代素材均为 `0`；
-  3. 标杆竞品 `Cal AI` App Store 1~3 星差评区 — 核验中餐识别误差高信号原话；
-  4. 算账模型卡 — `$29.91` 扣退年费净实收 vs 美区 `$35~$55` CPA 倒挂与苹果 45 天压款账期。
-- **关键一手英文原证摘录（Direct English Receipts · 保留原文防意译失真）**：
+- **核心反差数据对撞 & 关键演进时间线（Contrast Pairs & Milestone Timeline）**：
+  - **反差对撞 #1**：`精美落地页 + 75% 账面算力毛利` vs `上线 74 天全网仅 3 条评分（MRR < $100）`
+  - **反差对撞 #2**：`年费扣退税净实收 $29.91（叠加苹果 45 天压款）` vs `美区健康买量 CPA $35~$55 单单倒挂`
+  - **关键时间线**：`81 天前` 注册域名 → `74 天前` App Store 上线并在 PH 发帖（微弱首发脉冲） → `71 天前` 试投 2 条 Meta 广告 3 天即因 CPA 倒挂关停 → `至今` 零自然矩阵、零新增评论停滞。
+- **必查 4 项公开实锤与官方视觉素材索引（Public Proof & Visual Asset Links）**：
+  1. `https://itunes.apple.com/lookup?id=<AppID>&country=us` & App Store 网页内购栏 — 核验 `userRatingCount: 3`、`daysSinceRelease: 74`、仅 `EN` 语种及 `$39.99` 官方内购档位；
+  2. `https://www.facebook.com/ads/library` & `crt.sh` — 核验常青素材与活跃迭代素材均为 `0` 且无隐藏 Web2App 子域；
+  3. 标杆竞品 `Cal AI` / `MacroFactor` App Store 双向评论区 — 核验中餐识别误差痛点与高频动态代谢留存好评；
+  4. **官方视觉素材索引**：App Store 官方高清图标（`artworkUrl512`）与商店宣传截图（对比精致 UI 外壳与真实冷清评分数）。
+- **关键一手英文原证摘录（Direct English Receipts · 双向原证防意译失真）**：
   1. `[Apple iTunes Lookup API · US Storefront]` `"userRatingCount": 3, "daysSinceRelease": 74, "languageCodesISO2A": ["EN"]`
   2. `[Meta Ad Library · Domain & Developer Query]` `"0 active results" (0 evergreen >30d creatives, 0 iterating variants)`
-  3. `[Competitor Cal AI · App Store 2-Star Review]` *"Terrible with Asian soups and stir-fry, off by 500+ calories."*
+  3. `[Competitor Cal AI · 2-Star Gap Receipt]` *"Terrible with Asian soups and stir-fry, off by 500+ calories."*
+  4. `[Competitor MacroFactor · 5-Star WTP Receipt]` *"Switched from MyFitnessPal 14 months ago—worth every penny because my adaptive expenditure history lives here."*
 
 ---
 

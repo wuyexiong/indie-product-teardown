@@ -16,7 +16,7 @@
 
 | 评估维度 | 候选 A：`MemoBlitz AI`（iOS 硬付费墙） | 候选 B：`HabitPulse`（合规 Web2App） | 候选 C：`TaxSnap`（WordPress + Chrome 老树） |
 | :--- | :--- | :--- | :--- |
-| **公开实证规模** | `TrustMRR`：`30d Gross Cash $92k` / `Verified MRR $41k`；已上线 `11 个月` 挂牌 `Acquire.com` 要价 `$1.1M` | `Meta Pixel + CAPI` 实锤；广告库当前 `22` 条近 14 天高频微调素材；`App Store` 4,800 评 | WordPress.org 公开 `12,000+ Active installations`，但 `Last updated` 距今 **`265 天`** |
+| **公开实证规模** | `TrustMRR`：`30d Gross Cash $92k` / `Verified MRR $41k`；上线 `11 个月` 挂牌 `Acquire.com` 要价 `$1.1M`（PH Maker 曾连发 4 款快闪包壳卖号盘） | `crt.sh` 挖出 `quiz.habitpulse.app` + `/.well-known/*` + `Meta Pixel`；广告库 `22` 条近 14 天高频微调素材，在招 `Paid UA Specialist`；`App Store` 4,800 评 | WordPress.org 官方 API 实锤 `active_installs: 12000`，但 `last_updated` 距今 **`265 天`**（零招聘、原作者失联） |
 | **增长回路与频次匹配** | 激进买量 + 年付硬墙（低频泛录音却硬推 `$69.99/年`，无状态切换成本） | **正向付费买量复利（Creative Velocity）**；每日打卡高频习惯匹配订阅 | **生态商店搜索复利**；季度报税属**低频偶发任务**，须配**年度报税通行证 / 积分包** |
 | **扣退净实收与账期** | `$69.99/年` 扣 `14%` IAP 退款 + `15%` 抽成 = `$51.16` 净收（破 `$1M` 后当年即刻缩水至 `$42.13`），且受 Apple **`33~45d` 回款账期**压款 | 首期 `$6.99` Intro Offer + 次月 `$14.99`，扣 `6%` Web 退款 + Stripe `4.4%` 费，**`2~7 天` 回款无账期死锁** | 建议 `$39/年` 合规通行证或 `$29` 积分包（`Polar.sh` 约 `5.5%+$0.50`），零买量垫资与零账期压力 |
 | **退出估值 / 机会成本** | **`Cash-to-MRR = 2.24x`**；挂牌要价 `$1.1M` 看似仅 `12x 月现金`，实为 `2.24x` 高风险衰减 ARR | 需维持每月 `$15k+` 买量消耗与每周 10 条新素材产出，纯技术一人难承接 | 达成 **`$5k/月` 税后净利仅需约 `1,680` 名年费中小企业主/自由职业者**（仅占老树存量约 `14%`） |
@@ -49,15 +49,20 @@
 
 ---
 
-## 4. 红黑榜核心定性与一手实证溯源（默认投委会收尾）
+## 4. 红黑榜核心定性、反差弹药与一手实证素材包（默认投委会收尾）
 
 - **5 秒核心定性金句（Executive 1-liner / Friend Pitch）**：“别被 TrustMRR 里的 30 天现金截图晃花眼，一人公司胜率最高的金矿往往藏在断更半年、老客户举着钱求替代品的生态老树里。”
-- **必查 4 项公开实锤溯源清单**：
-  1. `https://trustmrr.com/startup/memoblitz-ai` & `https://acquire.com/...` — 核验 `$92k 30d Gross Cash` vs `$41k Verified MRR`（`2.24x` 剪刀差）与 `$1.1M` 挂牌状态；
-  2. `https://www.facebook.com/ads/library`（搜 `HabitPulse`）— 核验 `22` 条近 14 天高频微调素材（Creative Velocity）与 Web2App 落地页像素；
-  3. `https://wordpress.org/plugins/taxsnap-invoices/` — 核验 `12,000+ Active installations` 与 `Last updated: 9 months ago`；
+- **核心反差数据对撞 & 关键时间节点（Contrast Pairs & Milestone Timeline）**：
+  - **反差对撞 #1（候选 A 幻觉）**：`30 天账面进账 $92,140` vs `真实核验 MRR 仅 $41,080（2.24x 剪刀差 + 冲破 $1M 即刻涨至 30% 苹果税悬崖）`
+  - **反差对撞 #2（候选 C 金矿）**：`12,000+ 活跃企业店铺安装` vs `断更 265 天无人维护、老客公开喊话愿付 $49/年求替代品`
+  - **候选 C 关键时间线**：`3 年前` 上架积累万级 WooCommerce 商家 → `265 天前` 最后一次发版后作者停更 → `7 个月前` WooCommerce 9.x 升级致批量导出崩溃、1 星求救帖激增 → `当前` 零防守者抄底窗口期。
+- **必查 4 项公开实锤与官方视觉素材索引（Public Proof & Visual Asset Links）**：
+  1. `https://trustmrr.com/startup/memoblitz-ai` & `https://acquire.com/...` — 核验 `$92k 30d Gross Cash` vs `$41k Verified MRR`（`2.24x` 剪刀差）与 `$1.1M` 挂牌卡片；
+  2. `https://crt.sh/?q=%.habitpulse.app` & Meta 广告库 — 核验 `quiz.habitpulse.app` 隐藏 Web2App 子域、`22` 条高频微调视频素材样本与 Paid UA 招聘贴；
+  3. `https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=taxsnap-invoices` — 核验 `active_installs: 12000`、`last_updated` 与官方插件横幅/图标素材；
   4. `https://wordpress.org/support/plugin/taxsnap-invoices/reviews/?filter=1` — 核验店主愿付 `$49/yr` 求替代品原话。
-- **关键一手英文原证摘录（Direct English Receipts · 保留原文防意译失真）**：
+- **关键一手英文原证摘录（Direct English Receipts · 双向原证防意译失真）**：
   1. `[TrustMRR / Acquire.com Listing · Candidate A]` `"30d Gross Revenue: $92,140 | Verified MRR: $41,080 | Status: Listed for Sale ($1.1M)"`
-  2. `[App Store 1-Star Review · Candidate A]` *"Tricked into a $69.99 annual charge after a 3-day trial—zero reminder and impossible to get support."*
-  3. `[WordPress.org Support Review · Candidate C]` *"Completely broken since WooCommerce 9.x update 7 months ago. Developer vanished and stopped answering tickets—happy to pay $49/yr for a working replacement!"*
+  2. `[App Store 1-Star Billing Friction · Candidate A]` *"Tricked into a $69.99 annual charge after a 3-day trial—zero reminder and impossible to get support."*
+  3. `[WordPress.org Support 1-Star Takeover Receipt · Candidate C]` *"Completely broken since WooCommerce 9.x update 7 months ago. Developer vanished and stopped answering tickets—happy to pay $49/yr for a working replacement!"*
+  4. `[App Store 5-Star WTP Receipt · Candidate B]` *"Switched from Streaks because the accountability streak reminders and Web quick-setup actually kept me consistent for 90 days."*

@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.3.0",
+  "schema_version": "2.0.0",
   "skill": "indie-product-teardown",
   "cases": [
     {
@@ -195,6 +195,47 @@
         "must_flag_episodic_frequency_subscription_mismatch": true,
         "must_warn_monthly_resetting_freemium_snowball_cogs": true,
         "must_recommend_credit_pack_or_one_time_pass_monetization": true
+      }
+    },
+    {
+      "id": "case_11_disguised_paid_ua_studio_and_hidden_funnel",
+      "category": "founder_hiring_and_hidden_subdomain_forensics",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "网上很多人吹这款海外 AI 睡眠冥想 App 是一人开发者做的月入十万美金神话，官网看着很极简，帮我深扒它的真实团队底牌、隐藏买量漏斗和爆款广告素材。",
+      "synthetic_signals": {
+        "crt_sh_subdomains": ["quiz.sleepzen.app", "pay.sleepzen.app"],
+        "well_known_aasa": "TEAM99.app.sleepzen.ios",
+        "hiring_jds_found": ["Senior Paid UA Manager (Meta/TikTok)", "UGC Creative Strategist"],
+        "active_iterating_ads_last_14d": 38,
+        "apple_web_iap_tiers": ["$9.99 Weekly", "$69.99 Annual"]
+      },
+      "assertions": {
+        "must_unmask_disguised_paid_ua_studio_via_hiring_jds": true,
+        "must_detect_hidden_web2app_subdomain_via_crt_sh_and_aasa": true,
+        "must_deconstruct_winning_ad_creative_hook_specimen": true,
+        "must_warn_solo_founder_against_capital_intensive_paid_ua_mismatch": true
+      }
+    },
+    {
+      "id": "case_12_wayback_pricing_pivot_and_bilateral_voc",
+      "category": "historical_pivot_and_bilateral_asset_handoff",
+      "expected_mode": "A",
+      "expected_language": "zh",
+      "prompt": "帮我全面拆解这款海外播客转图文工作流 SaaS，重点深挖它过去一年是怎么靠改定价活下来的、用户为什么骂又为什么心甘情愿掏钱，以及给我整理好写深度文章要用的反差数据、时间线和一手原证素材。",
+      "synthetic_signals": {
+        "rdap_domain_age_days": 580,
+        "wayback_pricing_pivot": "$7/mo unlimited ASR -> $19/mo + capped Whisper minutes",
+        "founder_podcast_confession": true,
+        "denoised_negative_complaints": 2,
+        "positive_5star_switching_quotes": 2
+      },
+      "assertions": {
+        "must_trace_wayback_pricing_pivot_and_founder_interview": true,
+        "must_include_both_denoised_complaints_and_5star_switching_wtp_quotes": true,
+        "must_run_disconfirming_evidence_check": true,
+        "must_output_contrast_pairs_timeline_and_visual_asset_links_in_module7": true,
+        "must_populate_sources_cold_archive_with_media_manifest": true
       }
     }
   ]
